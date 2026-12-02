@@ -400,3 +400,8 @@ body.q-low .btn.glow::after, body.q-low .tm.low span { animation: none; }
 .tut-card { background: #1c1212; border: 1px solid #c9a24b; border-radius: 16px; padding: 20px 18px; max-width: 340px; width: 100%; text-align: center; display: flex; flex-direction: column; gap: 10px; color: #f3e6c8; }
 .tut-card .re { font-size: 3rem; }
 .tut-card p { margin: 0; font-size: .92rem; line-height: 1.4; }
+
+.qbtn { position: fixed; right: 10px; top: calc(max(6px, env(safe-area-inset-top)) + 64px); z-index: 55; width: 42px; height: 42px; border-radius: 50%; border: 1px solid #5a3a3a; background: rgba(20,12,12,.85); font-size: 1.2rem; }
+.qfeed { position: fixed; left: 10px; top: calc(max(6px, env(safe-area-inset-top)) + 64px); z-index: 54; max-width: 68%; display: flex; flex-direction: column; gap: 3px; pointer-events: none; }
+.qm { background: rgba(20,12,12,.78); border-radius: 10px; padding: 4px 9px; font-size: .78rem; color: #f3e6c8; animation: qin .3s ease both; }
+@keyframes qin { from { opacity: 0; transform: translateY(-4px); } }

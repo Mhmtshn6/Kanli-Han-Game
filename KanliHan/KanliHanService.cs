@@ -314,6 +314,7 @@ public class KanliHanService
     {
         ClearTimer(room);
         room.Phase = "night";
+        room.Quick = new();
         room.Night = new Night();
         room.Shield = null; room.Marked = null;
         foreach (var q in room.Players)
@@ -868,7 +869,7 @@ public class KanliHanService
             },
             ["timerEnd"] = room.TimerEnd, ["paused"] = room.Paused, ["timerRemaining"] = room.TimerRemaining,
             ["tieIds"] = room.TieBreak, ["announce"] = room.Announce, ["prompt"] = room.Prompt, ["winner"] = room.Winner,
-            ["you"] = me, ["history"] = room.History, ["tutorial"] = room.Tutorial, ["lastVotes"] = room.LastVotes, ["extraWinners"] = over ? ExtraWinners(room) : new List<object>(),
+            ["you"] = me, ["history"] = room.History, ["tutorial"] = room.Tutorial, ["quick"] = room.Quick.TakeLast(5).Select(q => new { id = q.Id, n = q.Name, k = q.K }).ToList(), ["lastVotes"] = room.LastVotes, ["extraWinners"] = over ? ExtraWinners(room) : new List<object>(),
             ["players"] = room.Players.Select(q => new Dictionary<string, object?>
             {
                 ["id"] = q.Id, ["name"] = q.Name, ["look"] = q.Look, ["bot"] = q.IsBot, ["alive"] = q.Alive, ["connected"] = q.Connected,
@@ -1047,6 +1048,15 @@ public class KanliHanService
                     if (room.SkipVotes.Count * 2 > Alive(room).Count) StartVote(room);
                     PushRoom(room);
                     return;
+                }
+                case "quick":
+                {
+                    if (!p0.Alive || room.Tutorial || (room.Phase != "day" && room.Phase != "vote")) return;
+                    var k = ParseInt(data.ValueKind == JsonValueKind.Object && data.TryGetProperty("k", out var kk) ? kk : default);
+                    if (k == null || k < 0 || k > 9) return;
+                    var now = Now(); if (now - p0.LastQuick < 1500) return; p0.LastQuick = now;
+                    room.Quick.Add((p0.Id, p0.Name, k.Value)); if (room.Quick.Count > 30) room.Quick.RemoveAt(0);
+                    PushRoom(room); return;
                 }
                 case "look":
                 {

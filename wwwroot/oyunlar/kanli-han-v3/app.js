@@ -86,7 +86,7 @@ const store = {
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const sfx = (n) => window.KHFX && KHFX.play(n);
-const vib = (p) => { try { if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate(p); } catch (e) {} };
+const vib = (p) => { try { const H = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.Haptics; if (H) { if (Array.isArray(p)) H.notification({ type: 'WARNING' }); else H.impact({ style: p <= 30 ? 'LIGHT' : 'MEDIUM' }); return; } } catch (e) {} try { if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate(p); } catch (e) {} };
 const hue = (n) => { let h = 0; for (const c of String(n)) h = (h * 31 + c.codePointAt(0)) % 360; return h; };
 const initial = (n) => esc(Array.from(String(n || '?'))[0] || '?').toLocaleUpperCase('tr');
 let toastT = null;
@@ -244,18 +244,93 @@ function recordGame(s) {
   st.games++; if (won) st.wins++; if (me.alive) st.survived++;
   st.roles[me.role] = (st.roles[me.role] || 0) + 1;
   if (won && team === 'vampir') st.wolfWins++; if (won && team === 'koy') st.villageWins++;
+  if (won && ['kasap', 'soytari', 'vebali', 'cellat'].includes(me.role)) st.neutralWins = (st.neutralWins || 0) + 1;
+  const q = questState(), before = questList(q).map(([t, c, n]) => c >= n);
+  q.dg++; q.wg++; if (won) { q.dw++; q.ww++; } if (!q.wr.includes(me.role)) q.wr.push(me.role);
+  store.set('kh_quest', JSON.stringify(q));
+  questList(q).forEach(([t, c, n], i) => { if (!before[i] && c >= n) setTimeout(() => toast('🎯 Görev tamamlandı: ' + t), 1500 + i * 2600); });
   store.set('kh_stats', JSON.stringify(st));
+}
+const QUICK = ['Bana güvenin 🙏', 'Ben köylüyüm', 'Kâhin benim 🔮', 'Kimse konuşmuyor… 🤔', 'Çok sessiz biri var 👀', 'Oylamaya geçelim', 'Biraz daha konuşalım', 'Şüpheli davranıyorsun', 'Haklısın', 'Katılmıyorum'];
+function quickUI() {
+  const q = (S.quick || []).slice(-3);
+  return `<div class="qfeed">${q.map(x => `<div class="qm"><b>${esc(x.n)}:</b> ${esc(QUICK[x.k] || '')}</div>`).join('')}</div>${S.you.alive ? '<button class="qbtn" id="qOpen" aria-label="Hızlı mesaj">💬</button>' : ''}`;
+}
+document.addEventListener('click', (e) => {
+  if (e.target.closest('#qOpen')) { sfx('tap'); openSheet(`<h3>💬 Hızlı mesaj</h3><div class="chips wrap">${QUICK.map((t, i) => `<button class="chip" data-q="${i}">${t}</button>`).join('')}</div><button class="btn ghost" data-close>Kapat</button>`, 'quick'); return; }
+  const b = e.target.closest('[data-q]'); if (!b) return;
+  socket.emit('quick', { k: +b.dataset.q }); sfx('tap'); vib(15); closeSheet();
+});
+const T = (t) => (window.KH_T ? window.KH_T(t) : t);
+function recMode(n) { return n <= 5 ? 'easy' : n <= 8 ? 'mid' : 'adv'; }
+function recHtml() {
+  const r = recMode(S.players.length), md = MODES.find(m => m[0] === r);
+  if (S.settings.roleMode === r) return '';
+  return `<div class="hint">💡 ${S.players.length} kişi için önerilen: <b>${md[1]}</b> <button class="chip" id="applyRec">Uygula</button></div>`;
+}
+function questState() {
+  const d = new Date(), day = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())), dn = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - dn);
+  const wk = t.getUTCFullYear() + 'W' + Math.ceil(((t - new Date(Date.UTC(t.getUTCFullYear(), 0, 1))) / 864e5 + 1) / 7);
+  let q; try { q = JSON.parse(store.get('kh_quest') || ''); } catch (e) {} if (!q || typeof q !== 'object') q = {};
+  if (q.day !== day) { q.day = day; q.dg = 0; q.dw = 0; }
+  if (q.wk !== wk) { q.wk = wk; q.wg = 0; q.ww = 0; q.wr = []; }
+  return q;
+}
+const questList = (q) => [['Bugün 2 oyun oyna', q.dg, 2], ['Bugün 1 oyun kazan', q.dw, 1], ['Bu hafta 6 oyun oyna', q.wg, 6], ['Bu hafta 3 oyun kazan', q.ww, 3], ['Bu hafta 4 farklı rol dene', (q.wr || []).length, 4]];
+function questHtml() {
+  const q = questState();
+  return `<h4>🎯 Görevler</h4><div class="rolelist">${questList(q).map(([t, c, n]) => `<div class="rli" style="opacity:${c >= n ? 1 : .6}"><span class="re">${c >= n ? '✅' : '🎯'}</span><div><b>${t}</b><p>${Math.min(c, n)}/${n}</p></div></div>`).join('')}</div>`;
+}
+const TAUNT = { vampir: ['Hepinizi tek tek yedim.', 'Kurt Adam bendim. Ve fark etmediniz bile.'], kasap: ['Ne köylüyüm ne kurt. Hepinizi doğradım.', 'Han sessiz. Çünkü kazanan benim.'], soytari: ['Beni astınız. Kazanan ben oldum.', 'Soytarı bendim. Hâlâ anlamadınız mı?'], cellat: ['Hedefim asıldı. Kazanan benim.', 'Cellat işini bitirdi.'], vebali: ['Hepinize bulaştırdım.', 'Vebalı bendim. Öksürmeye devam.'] };
+function myWin() {
+  const me = S.players.find(p => p.id === S.you.id); if (!me || !me.role || S.phase !== 'over') return null;
+  const team = VAMP_ROLES.includes(me.role) ? 'vampir' : ['kasap', 'soytari'].includes(me.role) ? me.role : 'koy';
+  const ex = (S.extraWinners || []).find(x => x.name === me.name && (x.role !== 'cellat' || x.why === 'Hedefini astırdı'));
+  let kind = null;
+  if (team === 'vampir' && S.winner === 'vampir') kind = 'vampir';
+  else if (team === 'kasap' && S.winner === 'kasap') kind = 'kasap';
+  else if (ex && ['soytari', 'vebali', 'cellat'].includes(ex.role)) kind = ex.role;
+  return kind ? { me, kind } : null;
+}
+function wrapText(x, text, cx, y, maxW, lh) {
+  const words = text.split(' '); let line = '', yy = y;
+  for (const w of words) { const t = line ? line + ' ' + w : w; if (x.measureText(t).width > maxW && line) { x.fillText(line, cx, yy); line = w; yy += lh; } else line = t; }
+  x.fillText(line, cx, yy); return yy;
+}
+async function shareCard(force) {
+  const w = (force && force.kind) ? force : myWin(); if (!w) return;
+  const R = ROLES[w.me.role] || ['🎭', ''], tt = TAUNT[w.kind];
+  const c = document.createElement('canvas'); c.width = 1080; c.height = 1350; const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 0, 1350); g.addColorStop(0, '#3a060c'); g.addColorStop(1, '#050203'); x.fillStyle = g; x.fillRect(0, 0, 1080, 1350);
+  const rg = x.createRadialGradient(540, 470, 40, 540, 470, 520); rg.addColorStop(0, 'rgba(220,30,45,.55)'); rg.addColorStop(1, 'rgba(220,30,45,0)'); x.fillStyle = rg; x.fillRect(0, 0, 1080, 1100);
+  x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+  x.fillStyle = '#ff4655'; x.font = 'bold 64px Georgia,serif'; x.fillText('KANLI HAN', 540, 120);
+  x.fillStyle = '#fff'; x.font = '330px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",serif'; x.fillText(R[0], 540, 610);
+  x.fillStyle = '#fff'; x.font = 'bold 92px Georgia,serif'; const ly = wrapText(x, T(tt[0]), 540, 800, 900, 104);
+  x.fillStyle = '#e8c9cc'; x.font = 'italic 54px Georgia,serif'; wrapText(x, T(tt[1]), 540, ly + 100, 880, 66);
+  x.fillStyle = '#ff9aa4'; x.font = 'bold 50px Georgia,serif'; x.fillText(w.me.name + ' · ' + T(R[1]), 540, 1170);
+  x.fillStyle = '#b89a9d'; x.font = '40px Georgia,serif'; x.fillText(T('Hana gel, beni yenebilirsen:'), 540, 1245);
+  x.fillStyle = '#fff'; x.font = 'bold 46px Georgia,serif'; x.fillText('msahinweb.store', 540, 1305);
+  const url = (window.KH_SERVER || location.origin) + '/oyunlar/kanli-han-v3/', text = T(tt[0]) + ' 😈';
+  const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+  try {
+    const f = new File([blob], 'kanli-han.png', { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], text: text + ' ' + url }); return; }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  openSheet(`<h3>😈</h3><img src="${c.toDataURL('image/png')}" style="width:100%;border-radius:12px"><p class="mute">Görsele basılı tutup kaydedebilirsin.</p><button class="btn ghost" data-close>Kapat</button>`, 'card');
 }
 function statsHtml() {
   const st = loadStats();
-  if (!st || !st.games) return '<h3>📊 İstatistiklerim</h3><p class="mute">Henüz biten bir oyunun yok. İlk oyundan sonra burada görünür.</p><button class="btn ghost" data-close>Kapat</button>';
+  if (!st || !st.games) return '<h3>📊 İstatistiklerim</h3><p class="mute">Henüz biten bir oyunun yok. İlk oyundan sonra burada görünür.</p>${questHtml()}<button class="btn ghost" data-close>Kapat</button>';
   const fav = Object.entries(st.roles).sort((x, y) => y[1] - x[1])[0];
   const B = [[st.games >= 1, '🍺', 'Hana ilk adım'], [st.games >= 10, '🏚️', 'Hanın müdavimi (10 oyun)'], [st.wins >= 5, '🏆', '5 zafer'], [st.wolfWins >= 3, '🐺', 'Sürü lideri (3 kurt zaferi)'],
-    [st.villageWins >= 3, '🛡️', 'Köyün koruyucusu (3 köy zaferi)'], [st.survived >= 5, '🕯️', 'Hayatta kalan (5 oyun sağ)'], [Object.keys(st.roles).length >= 8, '🎭', 'Bin yüzlü (8 farklı rol)']];
+    [st.villageWins >= 3, '🛡️', 'Köyün koruyucusu (3 köy zaferi)'], [st.survived >= 5, '🕯️', 'Hayatta kalan (5 oyun sağ)'], [Object.keys(st.roles).length >= 8, '🎭', 'Bin yüzlü (8 farklı rol)'],
+    [st.neutralWins >= 1, '🃏', 'Tarafsız ruh (tarafsız zafer)'], [st.games >= 25, '🏰', 'Han efsanesi (25 oyun)'], [st.wins >= 15, '👑', 'Han hükümdarı (15 zafer)'], [st.wolfWins >= 10, '🌕', 'Dolunay (10 kurt zaferi)']];
   return `<h3>📊 İstatistiklerim</h3>
     <div class="grid"><div class="tok"><span class="av">🎲</span><span class="nm">${st.games}</span><span class="tg">oyun</span></div><div class="tok"><span class="av">🏆</span><span class="nm">%${Math.round(st.wins / st.games * 100)}</span><span class="tg">kazanma</span></div><div class="tok"><span class="av">🕯️</span><span class="nm">${st.survived}</span><span class="tg">sağ kaldı</span></div></div>
     ${fav && ROLES[fav[0]] ? `<p class="mute">En çok oynadığın rol: ${ROLES[fav[0]][0]} ${ROLES[fav[0]][1]} (${fav[1]} kez)</p>` : ''}
-    <h4>🎖️ Unvanlar</h4><div class="rolelist">${B.map(([ok, e, t]) => `<div class="rli" style="opacity:${ok ? 1 : .35}"><span class="re">${e}</span><div><b>${t}</b><p>${ok ? 'Kazanıldı' : 'Henüz değil'}</p></div></div>`).join('')}</div>
+    ${questHtml()}<h4>🎖️ Unvanlar</h4><div class="rolelist">${B.map(([ok, e, t]) => `<div class="rli" style="opacity:${ok ? 1 : .35}"><span class="re">${e}</span><div><b>${t}</b><p>${ok ? 'Kazanıldı' : 'Henüz değil'}</p></div></div>`).join('')}</div>
     <button class="btn ghost" data-close>Kapat</button>`;
 }
 
@@ -485,6 +560,7 @@ function renderUI() {
   if (cineNow) { $app.innerHTML = topBar(S.phase === 'night' ? `🌙 Gece ${S.round}` : `☀️ Gün ${S.round}`, cineNow.type === 'hang' ? 'İnfaz' : 'Şafak') + `<div class="mid">${cineCaption()}</div>`; bindCommon(); return; }
   renderGame();
   if (S.phase !== 'lobby') { $app.insertAdjacentHTML('beforeend', notesPanel()); bindNotes(); }
+  if ((S.phase === 'day' || S.phase === 'vote') && !S.tutorial) $app.insertAdjacentHTML('beforeend', quickUI());
   if (S.ghost) { const typing = document.activeElement && document.activeElement.id === 'ghostIn' ? document.activeElement.value : null; $app.insertAdjacentHTML('beforeend', ghostPanel()); bindGhost(); if (typing !== null) { const i = document.getElementById('ghostIn'); if (i) { i.value = typing; i.focus(); } } }
 }
 
@@ -587,7 +663,7 @@ function renderLobby() {
       <div class="row"><button class="chip" id="copy">🔗 Linki kopyala</button>${navigator.share ? '<button class="chip" id="share">📤 Paylaş</button>' : ''}<button class="chip" id="settings">${host ? '⚙️ Ayarlar' : '📋 Ayarlar'}</button></div>
     </section>
     <footer class="bottom">
-      ${host ? `${warn ? `<div class="warn">⚠️ ${esc(warn)}</div>` : need ? `<div class="hint">${need} kişi daha lazım (en az ${S.minPlayers})</div>` : `<div class="hint">${settingsSummary()}</div>`}
+      ${host ? `${warn ? `<div class="warn">⚠️ ${esc(warn)}</div>` : need ? `<div class="hint">${need} kişi daha lazım (en az ${S.minPlayers})</div>` : `<div class="hint">${settingsSummary()}</div>${recHtml()}`}
         <div class="row" style="display:flex;gap:8px;margin-bottom:8px"><button class="btn ghost" id="addBot" style="flex:1">🤖 Bot ekle</button>${S.players.some(p => p.bot) ? '<button class="btn ghost" id="rmBots">🗑️ Botları çıkar</button>' : ''}</div>
         <button class="btn primary big ${can ? 'glow' : ''}" id="start" ${can ? '' : 'disabled'}>⚔️ Oyunu başlat</button>`
       : `<div class="hint">${settingsSummary()}</div><div class="waiting">Kurucunun başlatması bekleniyor<span class="dots"><i>.</i><i>.</i><i>.</i></span></div>`}
@@ -599,6 +675,7 @@ function renderLobby() {
   on('start', () => { sfx('tap'); socket.emit('start'); });
   on('addBot', () => { sfx('tap'); socket.emit('addBot'); });
   on('rmBots', () => { sfx('tap'); socket.emit('removeBots'); });
+  on('applyRec', () => { sfx('tap'); socket.emit('settings', { roleMode: recMode(S.players.length) }); });
 }
 function settingsSummary() {
   const st = S.settings, lbl = (k) => (TIME_OPTS[k].find(o => o[0] === st[k]) || [0, st[k] + ' sn'])[1];
@@ -715,7 +792,7 @@ function renderGame() {
     const w = WIN[S.winner] || ['🏁', 'OYUN BİTTİ', ''];
     title = 'Oyun bitti'; sub = w[1].toLocaleLowerCase('tr');
     mid = `<section class="winner w-${esc(S.winner)}"><div class="w-ic">${w[0]}</div><h1>${w[1]}</h1><p>${w[2]}</p></section>` + announceHtml();
-    bottom = `<div class="row"><button class="btn ghost" id="replay">🎬 Tekrar</button><button class="btn ghost" id="summary">📜 Özet</button>${y.isHost ? `<button class="btn primary big glow" id="again">🔁 Tekrar oyna</button>` : ''}</div>
+    bottom = `<div class="row"><button class="btn ghost" id="replay">🎬 Tekrar</button><button class="btn ghost" id="summary">📜 Özet</button>${myWin() ? '<button class="btn primary" id="shareCard">😈 Rakipleri kudurt</button>' : ''}${y.isHost ? `<button class="btn primary big glow" id="again">🔁 Aynı arkadaşlarla yeni tur</button>` : ''}</div>
       ${y.isHost ? '' : `<div class="waiting">Kurucunun yeni oyun başlatması bekleniyor<span class="dots"><i>.</i><i>.</i><i>.</i></span></div>`}`;
   }
   $app.innerHTML = topBar(title, sub) + `<div class="mid">${mid}</div><footer class="bottom">${bottom}</footer>`;
@@ -749,6 +826,7 @@ function bindGame() {
   on('skipVote', () => { selected = selected === 'skip' ? null : 'skip'; sfx('pick'); render(); });
   on('castVote', () => { if (!selected) return; sfx('vote'); socket.emit('vote', { target: selected }); toast(selected === 'skip' ? '🤷 Çekimser oy verdin' : '🗳️ Oyun kaydedildi'); });
   on('again', () => socket.emit('again'));
+  on('shareCard', () => shareCard());
   on('summary', () => openSheet(summaryHtml(), 'summary'));
   on('replay', () => openSheet(replayHtml(), 'replay'));
   on('annOpen', () => { annOpen = true; renderUI(); });
@@ -852,3 +930,4 @@ setInterval(() => {
 }, 250);
 
 render();
+window.khCard = shareCard;

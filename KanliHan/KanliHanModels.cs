@@ -29,6 +29,7 @@ public class Player
     public Cel? Cel;
     public Plague? Plague;
     public bool SoyWon;
+    public long LastQuick;
     public List<FxEvent> Fx = new(); // sadece bu oyuncunun göreceği ekran efektleri
 }
 
@@ -83,6 +84,7 @@ public class Room
     public string? Marked;
     public int FxSeq;
     public bool Tutorial;
+    public List<(string Id, string Name, int K)> Quick = new();
     public Dictionary<string, int>? LastVotes;
 }
 
