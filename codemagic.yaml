@@ -6,9 +6,6 @@ workflows:
     integrations:
       app_store_connect: KanliHan
     environment:
-      ios_signing:
-        distribution_type: app_store
-        bundle_identifier: com.mehmetsahin.kanlihan
       vars:
         APP_STORE_APPLE_ID: 6841895172
       node: 20
@@ -21,8 +18,12 @@ workflows:
         script: cd mobile && node sync-game.js && npx cap sync ios
       - name: Pod kurulumu
         script: cd mobile/ios/App && pod install
-      - name: İmza ayarı
-        script: xcode-project use-profiles --project mobile/ios/App/App.xcodeproj
+      - name: İmza dosyalarını oluştur
+        script: |
+          keychain initialize
+          app-store-connect fetch-signing-files "com.mehmetsahin.kanlihan" --type IOS_APP_STORE --create
+          keychain add-certificates
+          xcode-project use-profiles --project mobile/ios/App/App.xcodeproj
       - name: Sürüm numarası
         script: |
           cd mobile/ios/App
