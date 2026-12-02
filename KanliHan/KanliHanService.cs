@@ -48,6 +48,9 @@ public class KanliHanService
         "Kim oylamada çekimser kalmak istiyor ve neden?"
     };
 
+    static readonly HashSet<string> EasySet = new() { "hekim", "kahin", "bekci" };
+    static readonly HashSet<string> MidSet = new() { "hekim", "kahin", "bekci", "bilge", "muhtar", "rahip", "avukat", "gardiyan", "demirci" };
+    static HashSet<string>? Allowed(string mode) => mode == "easy" ? EasySet : mode == "mid" ? MidSet : null;
     record Special(string R, int Min, double W, string? Needs = null);
     static readonly Special[] Specials =
     {
@@ -142,6 +145,7 @@ public class KanliHanService
         var bots = room.Players.Where(q => q.IsBot && q.Alive).ToList();
         if (room.Phase == "day")
         {
+            if (room.Tutorial) return;
             foreach (var b in bots) room.SkipVotes.Add(b.Token);
             if (room.SkipVotes.Count * 2 > Alive(room).Count) StartVote(room);
         }
@@ -150,6 +154,7 @@ public class KanliHanService
             foreach (var b in bots)
             {
                 if (room.Phase != "vote") break;
+                if (room.Tutorial) { CastVote(room, b, "skip"); continue; }
                 var opts = room.TieBreak != null ? room.Players.Where(q => room.TieBreak.Contains(q.Id) && q.Id != b.Id).ToList() : Alive(room).Where(q => q.Id != b.Id).ToList();
                 if (opts.Count > 0) CastVote(room, b, Pick(opts).Id);
             }
@@ -158,6 +163,11 @@ public class KanliHanService
         {
             foreach (var b in bots)
             {
+                if (room.Tutorial && IsVamp(b) && !room.Night!.Done.Contains(b.Token))
+                {
+                    var vic = Alive(room).FirstOrDefault(q => q.IsBot && !IsVamp(q) && q.Role == "koylu");
+                    if (vic != null) NightAction(room, b, vic.Id, null, null);
+                }
                 for (int i = 0; i < 8 && room.Phase == "night" && !room.Night!.Done.Contains(b.Token); i++)
                 {
                     var all = Shuffle(room.Players);
@@ -230,11 +240,11 @@ public class KanliHanService
     }
 
     // ---------- rol dağıtımı ----------
-    static List<string> FillRandom(List<string> roles, int target, int n)
+    static List<string> FillRandom(List<string> roles, int target, int n, HashSet<string>? allow = null)
     {
         while (roles.Count < target)
         {
-            var el = Specials.Where(s => n >= s.Min && !roles.Contains(s.R) && (s.Needs == null || roles.Contains(s.Needs))).ToList();
+            var el = Specials.Where(s => (allow == null || allow.Contains(s.R)) && n >= s.Min && !roles.Contains(s.R) && (s.Needs == null || roles.Contains(s.Needs))).ToList();
             if (el.Count == 0) { roles.Add("koylu"); continue; }
             double x = Random.Shared.NextDouble() * el.Sum(s => s.W); var pk = el[^1];
             foreach (var s in el) { x -= s.W; if (x <= 0) { pk = s; break; } }
@@ -252,13 +262,13 @@ public class KanliHanService
         roles[Pick(idx)] = "hekim";
         return true;
     }
-    static List<string> ComposeRoles(int n)
+    static List<string> ComposeRoles(int n, string mode = "adv")
     {
         int vamps = n <= 6 ? 1 : n <= 9 ? 2 : 3;
-        var village = FillRandom(new List<string>(), n - vamps, n);
+        var village = FillRandom(new List<string>(), n - vamps, n, Allowed(mode));
         EnsureHekim(village, 0);
         var roles = Enumerable.Repeat("vampir", vamps).ToList();
-        if (vamps >= 2 && village.Contains("kahin") && Random.Shared.NextDouble() < 0.5) roles[0] = "sinsi";
+        if (mode == "adv" && vamps >= 2 && village.Contains("kahin") && Random.Shared.NextDouble() < 0.5) roles[0] = "sinsi";
         roles.AddRange(village);
         return roles;
     }
@@ -282,10 +292,10 @@ public class KanliHanService
     }
 
     // ---------- oyun akışı ----------
-    void StartGame(Room room, List<string> roles)
+    void StartGame(Room room, List<string> roles, bool shuffle = true)
     {
         room.Composition = roles.ToList();
-        var shuffled = Shuffle(roles);
+        var shuffled = shuffle ? Shuffle(roles) : roles;
         for (int i = 0; i < room.Players.Count; i++)
         {
             var p = room.Players[i];
@@ -694,7 +704,7 @@ public class KanliHanService
     {
         ClearTimer(room);
         room.Phase = "vote";
-        room.Votes = new();
+        room.Votes = new(); room.LastVotes = null;
     }
 
     void CastVote(Room room, Player p, string? targetId)
@@ -719,14 +729,14 @@ public class KanliHanService
             var v = room.Votes.TryGetValue(a.Token, out var vv) ? vv : "skip";
             int w = a.Role == "muhtar" ? 2 : 1;
             tally[v] = tally.GetValueOrDefault(v) + w;
-            var tn = v == "skip" ? "Kimse" : ById(room, v)!.Name;
-            detail.Add($"{a.Name} → {tn}{(w > 1 ? " (Muhtar, ×2)" : "")}");
         }
         if (room.Marked != null && tally.ContainsKey(room.Marked) && tally[room.Marked] > 0)
         {
             tally[room.Marked] *= 2;
-            detail.Add($"({ById(room, room.Marked)!.Name} için oylar ×2, Tellal)");
         }
+        room.LastVotes = tally.Where(kv => kv.Key != "skip").ToDictionary(kv => kv.Key, kv => kv.Value);
+        foreach (var kv in tally.OrderByDescending(kv => kv.Value))
+            detail.Add($"{(kv.Key == "skip" ? "Kimse" : ById(room, kv.Key)!.Name)}: {kv.Value}");
         var entries = tally.OrderByDescending(kv => kv.Value).ToList();
         var top = entries.Count > 0 ? entries[0] : default;
         bool tie = entries.Count > 1 && entries[1].Value == top.Value;
@@ -858,7 +868,7 @@ public class KanliHanService
             },
             ["timerEnd"] = room.TimerEnd, ["paused"] = room.Paused, ["timerRemaining"] = room.TimerRemaining,
             ["tieIds"] = room.TieBreak, ["announce"] = room.Announce, ["prompt"] = room.Prompt, ["winner"] = room.Winner,
-            ["you"] = me, ["history"] = room.History, ["extraWinners"] = over ? ExtraWinners(room) : new List<object>(),
+            ["you"] = me, ["history"] = room.History, ["tutorial"] = room.Tutorial, ["lastVotes"] = room.LastVotes, ["extraWinners"] = over ? ExtraWinners(room) : new List<object>(),
             ["players"] = room.Players.Select(q => new Dictionary<string, object?>
             {
                 ["id"] = q.Id, ["name"] = q.Name, ["look"] = q.Look, ["bot"] = q.IsBot, ["alive"] = q.Alive, ["connected"] = q.Connected,
@@ -932,6 +942,22 @@ public class KanliHanService
                     PushRoom(nr);
                     return;
                 }
+                case "tutorial":
+                {
+                    var name = (Str(data, "name") ?? "").Trim(); if (name.Length > 14) name = name[..14];
+                    if (name == "") name = "Misafir";
+                    var token = Str(data, "token");
+                    if (string.IsNullOrEmpty(token)) token = Rid();
+                    var nr = NewRoom(token);
+                    nr.Tutorial = true; nr.Settings.DayTime = 180; nr.Settings.NightTime = 120;
+                    cn.Room = nr; cn.Token = token;
+                    nr.Players.Add(new Player { Id = Rid(3), Token = token, Name = name, ConnId = connId });
+                    foreach (var bn in new[] { "Bot Ayşe", "Bot Cem", "Bot Elif" }) nr.Players.Add(new Player { Id = Rid(3), Token = Rid(), Name = bn, IsBot = true });
+                    Send(connId, "joined", new { token, code = nr.Code });
+                    StartGame(nr, new List<string> { "kahin", "vampir", "hekim", "koylu" }, false);
+                    PushRoom(nr);
+                    return;
+                }
                 case "join":
                 {
                     var code = (Str(data, "code") ?? "").ToUpperInvariant().Trim();
@@ -977,7 +1003,7 @@ public class KanliHanService
                     if (data.TryGetProperty("nightTime", out var a2)) s.NightTime = Secs(a2, 15, 300, s.NightTime);
                     if (data.TryGetProperty("extraTime", out var a3)) s.ExtraTime = Secs(a3, 15, 300, s.ExtraTime);
                     var rm = Str(data, "roleMode");
-                    if (rm == "auto" || rm == "custom") s.RoleMode = rm;
+                    if (rm == "easy" || rm == "mid" || rm == "adv" || rm == "custom") s.RoleMode = rm;
                     if (data.TryGetProperty("custom", out var cu) && cu.ValueKind == JsonValueKind.Object)
                     {
                         var c = new Dictionary<string, int>();
@@ -997,7 +1023,7 @@ public class KanliHanService
                     if (room.Players.Count < 4) { Err("En az 4 oyuncu gerekli."); return; }
                     var n = room.Players.Count;
                     List<string>? roles; string? error = null;
-                    if (room.Settings.RoleMode == "custom") (roles, error) = BuildCustom(room, n); else roles = ComposeRoles(n);
+                    if (room.Settings.RoleMode == "custom") (roles, error) = BuildCustom(room, n); else roles = ComposeRoles(n, room.Settings.RoleMode);
                     if (error != null) { Err(error); return; }
                     StartGame(room, roles!); PushRoom(room);
                     return;
@@ -1017,6 +1043,7 @@ public class KanliHanService
                 {
                     if (room.Phase != "day" || !p0.Alive) return;
                     room.SkipVotes.Add(p0.Token);
+                    if (room.Tutorial) foreach (var b in Alive(room).Where(q => q.IsBot)) room.SkipVotes.Add(b.Token);
                     if (room.SkipVotes.Count * 2 > Alive(room).Count) StartVote(room);
                     PushRoom(room);
                     return;

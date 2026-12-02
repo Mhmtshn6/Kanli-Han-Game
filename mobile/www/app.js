@@ -38,6 +38,9 @@ const VAMP_ROLES = ['vampir', 'sinsi'];
 const SINGLE_ROLES = ['kasap', 'cellat', 'vebali'];
 const LIMITED = ['kahin', 'sarhos', 'bekci', 'bilge', 'cadi', 'avukat', 'gardiyan', 'muhurcu', 'mezarci', 'demirci', 'tellal', 'yagci'];
 const NO_SELF = ['kahin', 'sarhos', 'bekci', 'cadi', 'rahip', 'kasap', 'gardiyan', 'muhurcu', 'demirci', 'tellal', 'yagci', 'cellat', 'vebali'];
+const MODES = [['easy', '🌱 Kolay', 'Sadece temel roller: Köylü, Kurt Adam, Hekim, Kâhin, Bekçi. Yeni başlayanlar için.'], ['mid', '⚔️ Orta', 'Temel roller + kolay anlaşılan birkaç rol (Bilge, Muhtar, Rahip, Avukat, Gardiyan, Demirci).'], ['adv', '🎭 Gelişmiş', 'Tüm roller rastgele gelir. Oyunu bilenler için.'], ['custom', '🛠️ Özel', 'Hangi rolün kaç kişi olacağını sen seçersin.']];
+const LEVEL = { koylu: 1, vampir: 1, hekim: 1, kahin: 1, bekci: 1, bilge: 2, muhtar: 2, rahip: 2, avukat: 2, gardiyan: 2, demirci: 2 };
+const BASIC = ['koylu', 'vampir', 'hekim', 'kahin', 'bekci'];
 const CUSTOM_ORDER = ['vampir', 'sinsi', 'hekim', 'kahin', 'bilge', 'bekci', 'cadi', 'muhtar', 'sarhos', 'supheli', 'soytari', 'pehlivan', 'rahip', 'avukat', 'gardiyan', 'muhurcu', 'mezarci', 'demirci', 'tellal', 'yagci', 'kasap', 'cellat', 'vebali'];
 const TIME_OPTS = {
   dayTime: [[60, '1 dk'], [120, '2 dk'], [180, '3 dk'], [300, '5 dk'], [480, '8 dk'], [0, '∞']],
@@ -267,10 +270,8 @@ function replayHtml() {
 // ---------- 3) oylar: kim kime oy verdi ----------
 function voteLine(l) {
   if (!/^🗳️ Oylar:/.test(l)) return esc(l);
-  const parts = l.replace(/^🗳️ Oylar:\s*/, '').split(' · ');
-  const count = {}; parts.forEach(x => { const m = x.split(' → '); if (m[1]) { const t = m[1].replace(/\s*\(.*$/, ''); count[t] = (count[t] || 0) + 1; } });
-  return `<b>🗳️ Oylar</b><div class="votes">${parts.map(x => { const m = x.split(' → '); return m[1] ? `<span class="vt">${esc(m[0])} <i>➜</i> <b>${esc(m[1])}</b></span>` : `<span class="vt">${esc(x)}</span>`; }).join('')}</div>
-    <div class="vbars">${Object.entries(count).sort((x, y) => y[1] - x[1]).map(([n, c]) => `<div class="vb"><span>${esc(n)}</span><b style="--w:${c}">${c}</b></div>`).join('')}</div>`;
+  const parts = l.replace(/^🗳️ Oylar:\s*/, '').split(' · ').map(x => { const k = x.lastIndexOf(': '); return [x.slice(0, k), +x.slice(k + 2) || 0]; });
+  return `<b>🗳️ Oylar</b><div class="vbars">${parts.map(([n, c]) => `<div class="vb"><span>${esc(n)}</span><b style="--w:${c}">${c}</b></div>`).join('')}</div>`;
 }
 
 // ---------- sinematik ----------
@@ -370,6 +371,7 @@ function sceneModel() {
     }
     if (ph === 'vote' && S.myVote === p.id) { tag = '🗳️ oyun'; mark = true; }
     if (S.tieIds && S.tieIds.includes(p.id) && ph !== 'over') tag = tag || '⚖️ berabere';
+    if (S.lastVotes && S.lastVotes[p.id] && (ph === 'night' || (ph === 'day' && S.tieIds))) tag = tag ? tag + ' · 🗳️ ' + S.lastVotes[p.id] : '🗳️ ' + S.lastVotes[p.id];
     const gear = (ph === 'night' && me ? y.role : ph === 'night' && partnerIds.includes(p.id) ? 'vampir' : null) || (p.look ? 'L:' + p.look : null);
     return {
       id: p.id, name: p.name + (me ? ' (sen)' : ''), alive: p.alive, me, host: p.isHost, off: p.connected === false, gear,
@@ -399,11 +401,37 @@ function pick(id) {
 }
 
 // ---------- çizim ----------
+let tutSlide = -1;
+function tutDone() { store.set('kh_tut', '1'); tutSlide = -1; const b = document.getElementById('tutb'); if (b) b.remove(); socket.emit('leave'); }
+function tutorialUI() {
+  let b = document.getElementById('tutb');
+  if (!S || !S.tutorial) { if (b) b.remove(); tutSlide = -1; return; }
+  if (!b) { b = document.createElement('div'); b.id = 'tutb'; document.body.appendChild(b); }
+  const ph = S.phase, finish = (ph === 'night' && S.round >= 2) || ph === 'over';
+  let h;
+  if (finish && tutSlide < 0) {
+    h = `<div class="tut-full"><div class="tut-card"><div class="re">🎓</div><h3>Öğretici tamamlandı!</h3><p>Bir gece oynadın, sabahı gördün, oylamayı denedin. Gerisi masadaki arkadaşlarınla.</p>
+      <button class="btn primary big" id="tutEnd">✅ Öğreticiyi tamamla</button><button class="btn ghost big" id="tutRoles">📖 Temel rolleri öğren</button></div></div>`;
+  } else if (finish) {
+    const k = BASIC[tutSlide], r = ROLES[k], last = tutSlide === BASIC.length - 1;
+    h = `<div class="tut-full"><div class="tut-card"><small>${tutSlide + 1}/${BASIC.length}</small><div class="re">${r[0]}</div><h3>${r[1]}</h3><p>${esc(r[2])}</p>
+      <button class="btn primary big" id="tutNext">${last ? '✅ Bitti' : 'Sonraki ▶'}</button></div></div>`;
+  } else {
+    const t = ph === 'night' ? '🌙 Gece: Sen Kâhinsin 🔮. Aşağıdan bir eve dokunup onayla. O kişinin Kurt Adam olup olmadığını öğrenirsin. Kurt Adam da aynı anda birini avlıyor!'
+      : ph === 'day' ? '☀️ Sabah oldu. Duyuruları oku: gece neler olduğunu han söyler. Gerçek oyunda herkes burada tartışır. Hazır olunca "Oylamaya geç" de.'
+      : ph === 'vote' ? '🗳️ Oylama: Kurt Adam sandığın kişiye dokunup oy ver ya da pas geç. En çok oy alan asılır. (Bu turda botlar pas geçiyor.)' : '';
+    h = t ? `<div class="tut-tip">🎓 ${t}</div>` : '';
+  }
+  if (b.dataset.h !== h) { b.dataset.h = h; b.innerHTML = h; }
+  const e = document.getElementById('tutEnd'); if (e) e.onclick = tutDone;
+  const r = document.getElementById('tutRoles'); if (r) r.onclick = () => { tutSlide = 0; tutorialUI(); };
+  const n = document.getElementById('tutNext'); if (n) n.onclick = () => { if (tutSlide >= BASIC.length - 1) tutDone(); else { tutSlide++; tutorialUI(); } };
+}
 function render() {
   document.body.dataset.phase = S ? S.phase : 'home';
   document.body.dataset.win = S && S.phase === 'over' ? (S.winner || '') : '';
   if (has3D) Scene3D.update(sceneModel());
-  renderUI();
+  renderUI(); tutorialUI();
 }
 let notesOpen = false, notesSeen = 0;
 function notesPanel() {
@@ -476,11 +504,12 @@ function renderHome() {
           <button class="btn primary big" id="create">🕯️ Yeni oda kur</button>
           <div class="code-row"><input id="code" class="code-in" placeholder="KOD" maxlength="4" autocapitalize="characters" autocomplete="off"><button class="btn ghost" id="join">Katıl</button></div>`}
       </div>
-      <div class="home-foot"><button class="chip-btn" id="howto">📖 Nasıl oynanır?</button><button class="chip-btn" id="snd">${muteLabel()}</button><button class="chip-btn" id="lite">${liteLabel()}</button></div>
+      <div class="home-foot"><button class="chip-btn" id="tut">🎓 Öğretici</button><button class="chip-btn" id="howto">📖 Nasıl oynanır?</button><button class="chip-btn" id="snd">${muteLabel()}</button><button class="chip-btn" id="lite">${liteLabel()}</button></div>
     </section>`;
   const name = () => { const n = document.getElementById('name').value.trim(); store.set('kh_name', n); return n; };
   const c = document.getElementById('create');
-  if (c) c.onclick = () => { if (!name()) return nudge('name', 'Önce bir isim yaz.'); socket.emit('create', { name: name(), token: undefined }); };
+  if (c) c.onclick = () => { if (!name()) return nudge('name', 'Önce bir isim yaz.'); if (!store.get('kh_tut')) return socket.emit('tutorial', { name: name() }); socket.emit('create', { name: name(), token: undefined }); };
+  const tb = document.getElementById('tut'); if (tb) tb.onclick = () => { if (!name()) return nudge('name', 'Önce bir isim yaz.'); socket.emit('tutorial', { name: name() }); };
   const doJoin = () => {
     const code = (urlCode || document.getElementById('code').value.trim()).toUpperCase();
     if (!name()) return nudge('name', 'Önce bir isim yaz.');
@@ -573,7 +602,7 @@ function renderLobby() {
 }
 function settingsSummary() {
   const st = S.settings, lbl = (k) => (TIME_OPTS[k].find(o => o[0] === st[k]) || [0, st[k] + ' sn'])[1];
-  return `☀️ ${lbl('dayTime')} · 🌙 ${lbl('nightTime')} · ${st.roleMode === 'custom' ? '🛠️ Özel roller' : '🎲 Rastgele roller'}`;
+  return `☀️ ${lbl('dayTime')} · 🌙 ${lbl('nightTime')} · ${(MODES.find(m => m[0] === st.roleMode) || MODES[2])[1]}`;
 }
 function roleWarning() {
   const st = S.settings; if (st.roleMode !== 'custom') return '';
@@ -588,16 +617,15 @@ function roleWarning() {
 }
 function settingsHtml() {
   if (!S || S.phase !== 'lobby') return '<h3>Ayarlar</h3><p class="mute">Oyun başladı.</p><button class="btn ghost" data-close>Kapat</button>';
-  const host = S.you.isHost, st = S.settings, n = S.players.length, custom = st.roleMode === 'custom';
+  const host = S.you.isHost, st = S.settings, n = S.players.length, custom = st.roleMode === 'custom', md = MODES.find(m => m[0] === st.roleMode) || MODES[2];
   const lbl = (k) => (TIME_OPTS[k].find(o => o[0] === st[k]) || [0, st[k] + ' sn'])[1];
   const times = Object.keys(TIME_LABELS).map(k => `<div class="set"><div class="set-h"><span>${TIME_LABELS[k][0]} ${TIME_LABELS[k][1]}</span>${host ? '' : `<b>${lbl(k) === '∞' ? 'Süresiz' : lbl(k)}</b>`}</div>
     ${host ? `<div class="chips">${TIME_OPTS[k].map(o => `<button class="chip ${o[0] === st[k] ? 'on' : ''}" data-set="${k}" data-v="${o[0]}">${o[1]}</button>`).join('')}</div>` : ''}</div>`).join('');
   const total = CUSTOM_ORDER.reduce((a, r) => a + (st.custom[r] || 0), 0);
   let roles;
   if (host) {
-    roles = `<div class="seg"><button class="${custom ? '' : 'on'}" data-mode="auto">🎲 Rastgele</button><button class="${custom ? 'on' : ''}" data-mode="custom">🛠️ Özel</button></div>`;
-    if (!custom) roles += `<div class="mute">Roller oyuncu sayısına göre otomatik ve rastgele seçilir.</div>`;
-    else {
+    roles = `<div class="seg">${MODES.map(m => `<button class="${st.roleMode === m[0] ? 'on' : ''}" data-mode="${m[0]}">${m[1]}</button>`).join('')}</div><div class="mute">${md[2]}</div>`;
+    if (custom) {
       roles += `<div class="rgrid">${CUSTOM_ORDER.map(r => {
         const c = st.custom[r] || 0, max = SINGLE_ROLES.includes(r) ? 1 : 4;
         return `<div class="rtile ${c ? 'on' : ''} ${VAMP_ROLES.includes(r) ? 'v' : ''}"><span class="re" data-info="${r}">${ROLES[r][0]}</span><span class="rn" data-info="${r}">${ROLES[r][1]}</span>
@@ -605,7 +633,7 @@ function settingsHtml() {
       }).join('')}</div><div class="mute">${n - total > 0 ? `Seçilmeyen ${n - total} kişiye rastgele özel rol verilir.` : 'Tüm roller seçildi.'}</div>`;
       const w = roleWarning(); if (w) roles += `<div class="warn">⚠️ ${esc(w)}</div>`;
     }
-  } else if (!custom) roles = `<div class="mute">🎲 Roller rastgele seçilecek.</div>`;
+  } else if (!custom) roles = `<div class="mute"><b>${md[1]}</b> · ${md[2]}</div>`;
   else roles = `<div class="chips wrap">${CUSTOM_ORDER.filter(r => st.custom[r]).map(r => `<button class="chip ${VAMP_ROLES.includes(r) ? 'v' : ''}" data-info="${r}">${ROLES[r][0]} ${ROLES[r][1]}${st.custom[r] > 1 ? ' ×' + st.custom[r] : ''}</button>`).join('')}</div><div class="mute">Kalanlara rastgele özel rol verilir.</div>`;
   return `<h3>⚙️ Oyun ayarları</h3><h4>⏳ Süreler</h4>${times}<h4>🎭 Roller</h4>${roles}<button class="btn ghost" data-close>Tamam</button>`;
 }
@@ -797,7 +825,7 @@ function openMenu() {
   w.querySelector('#mLook').onclick = () => openSheet(lookHtml(), 'look');
   w.querySelector('#mStats').onclick = () => openSheet(statsHtml(), 'stats');
   const roleList = (keys, counts) => `<div class="rolelist">${keys.map(k => `<div class="rli ${VAMP_ROLES.includes(k) ? 'v' : ''}"><span class="re">${ROLES[k][0]}</span><div><b>${ROLES[k][1]}${counts && counts[k] > 1 ? ' ×' + counts[k] : ''}</b><p>${ROLES[k][2]}</p></div></div>`).join('')}</div>`;
-  w.querySelector('#mRoles').onclick = () => openSheet(`<h3>📚 Roller</h3>${roleList(Object.keys(ROLES).filter(k => k !== 'koylu'))}<button class="btn ghost" data-close>Kapat</button>`, 'roles');
+  w.querySelector('#mRoles').onclick = () => { const ks = Object.keys(ROLES); const grp = (l, t) => `<h4>${t}</h4>${roleList(ks.filter(k => (LEVEL[k] || 3) === l))}`; openSheet(`<h3>📚 Rol rehberi</h3>${grp(1, '🌱 Kolay · temel roller')}${grp(2, '⚔️ Orta')}${grp(3, '🎭 Gelişmiş')}<button class="btn ghost" data-close>Kapat</button>`, 'roles'); };
   const g = w.querySelector('#mGame');
   if (g) g.onclick = () => openSheet(`<h3>🎭 Bu oyundaki roller</h3>${roleList(Object.keys(S.roleCounts).filter(k => ROLES[k]), S.roleCounts)}<p class="mute">Roller her oyun rastgele seçilir.</p><button class="btn ghost" data-close>Kapat</button>`, 'roles');
   w.querySelector('#mLeave').onclick = () => {

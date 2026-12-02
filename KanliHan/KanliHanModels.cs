@@ -49,7 +49,7 @@ public class Night
 public class RoomSettings
 {
     public int DayTime = 180, NightTime = 60, ExtraTime = 60;
-    public string RoleMode = "auto";
+    public string RoleMode = "easy";
     public Dictionary<string, int> Custom = new() { ["vampir"] = 1, ["hekim"] = 1, ["kahin"] = 1 };
 }
 
@@ -82,6 +82,8 @@ public class Room
     public string? Shield;
     public string? Marked;
     public int FxSeq;
+    public bool Tutorial;
+    public Dictionary<string, int>? LastVotes;
 }
 
 public class Conn { public Room? Room; public string? Token; }

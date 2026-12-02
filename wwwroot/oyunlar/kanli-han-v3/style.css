@@ -394,3 +394,9 @@ body.q-low .btn.glow::after, body.q-low .tm.low span { animation: none; }
 .ghostc form { display: flex; gap: 6px; padding: 0 8px 8px; }
 .ghostc input { flex: 1; min-width: 0; border-radius: 10px; border: 1px solid rgba(160, 190, 255, .4); background: rgba(0, 0, 0, .35); color: #fff; padding: 8px; font-size: 16px; }
 .ghostc .btn { padding: 6px 12px; }
+
+.tut-tip { position: fixed; left: 10px; right: 10px; top: calc(max(6px, env(safe-area-inset-top)) + 58px); z-index: 60; background: rgba(20,12,12,.88); border: 1px solid #c9a24b; color: #f3e6c8; border-radius: 12px; padding: 8px 12px; font-size: .82rem; line-height: 1.35; pointer-events: none; }
+.tut-full { position: fixed; inset: 0; z-index: 9000; background: rgba(5,3,3,.82); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.tut-card { background: #1c1212; border: 1px solid #c9a24b; border-radius: 16px; padding: 20px 18px; max-width: 340px; width: 100%; text-align: center; display: flex; flex-direction: column; gap: 10px; color: #f3e6c8; }
+.tut-card .re { font-size: 3rem; }
+.tut-card p { margin: 0; font-size: .92rem; line-height: 1.4; }
