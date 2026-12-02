@@ -10,7 +10,7 @@ workflows:
         distribution_type: app_store
         bundle_identifier: com.msyazilim.kanlihan
       vars:
-        APP_STORE_APPLE_ID: 0000000000
+        APP_STORE_APPLE_ID: 6841895172
       node: 20
       xcode: latest
       cocoapods: default
