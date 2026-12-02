@@ -33,7 +33,7 @@ workflows:
           agvtool new-version -all $(($(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" 2>/dev/null || echo 0) + 1))
       - name: Arşivle
         script: |
-          xcode-project build-ipa --workspace mobile/ios/App/App.xcworkspace --scheme App
+          xcode-project build-ipa --workspace mobile/ios/App/App.xcworkspace --scheme App --disable-xcpretty
     artifacts:
       - build/ios/ipa/*.ipa
     publishing:
