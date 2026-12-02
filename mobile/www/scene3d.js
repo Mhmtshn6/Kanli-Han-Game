@@ -17,8 +17,8 @@
 
   const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } } };
   // grafik kalitesi: high (tam) | mid (dengeli) | low (performans modu)
-  let Q = store.get('kh_q') || (store.get('kh_lite') === '1' ? 'low' : 'high');
-  const QS = { high: { dpr: 2, shadow: 2048, rain: 1400, bats: 10, fog: 8, fps: 0 }, mid: { dpr: 1.25, shadow: 1024, rain: 600, bats: 5, fog: 4, fps: 0 }, low: { dpr: .85, shadow: 0, rain: 0, bats: 0, fog: 0, fps: 30 } };
+  let Q = store.get('kh_q') || (store.get('kh_lite') === '1' ? 'low' : (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)||window.Capacitor?'mid':'high'));
+  const QS = { high: { dpr: 1.5, shadow: 1536, rain: 1400, bats: 10, fog: 8, fps: 0 }, mid: { dpr: 1.1, shadow: 1024, rain: 600, bats: 5, fog: 4, fps: 0 }, low: { dpr: .85, shadow: 0, rain: 0, bats: 0, fog: 0, fps: 30 } };
   const QC = () => QS[Q] || QS.high;
   // aynı geometriyi her karakter/ev için yeniden üretmemek için önbellek
   const GEO = new Map();
@@ -800,15 +800,7 @@
           if (h && A.slam) { h.g.userData.door = .8; door(h, false); }
           window.KHFX && KHFX.play(o.role === 'vampir' || o.role === 'sinsi' ? 'claw' : o.role === 'kasap' ? 'stab' : o.role === 'hekim' ? 'healed' : o.role === 'gardiyan' ? 'jail' : 'pick');
         }
-        if (h && A.enter && k > .55) door(h, true);
       } });
-      if (h && A.enter) {
-        const inPt = doorPoint(h, .05);
-        steps.push({ dur: .6, run: (k) => { fig.position.lerpVectors(here, inPt, k); fig.scale.setScalar(FS * (1 - k * .7)); } });
-        steps.push({ dur: .9, start: () => { fig.visible = false; door(h, false); }, run: (k) => { if (k > .4 && !steps.cur.b) { steps.cur.b = 1; burst(doorPoint(h, .4), A.fx, 8); h.g.userData.door = .3; } } });
-        steps.push({ dur: .6, start: () => { fig.visible = true; door(h, true); }, run: (k) => { fig.position.lerpVectors(inPt, here, k); fig.scale.setScalar(FS * (.3 + k * .7)); } });
-        steps.push({ dur: .01, run: () => door(h, false) });
-      }
     };
     // 0) rol sırası gelene kadar evde bekle
     if (o.delay) steps.push({ dur: o.delay, start: () => { fig.visible = false; }, run: () => {} });

@@ -103,7 +103,7 @@ let urlCode = (params.get('oda') || '').toUpperCase();
 let savedCode = store.get('kh_code');
 // grafik kalitesi: high (tam) | mid (dengeli) | low (performans modu)
 const QUAL = { high: '✨ Grafik: Yüksek', mid: '⚖️ Grafik: Dengeli', low: '⚡ Performans modu' };
-let quality = store.get('kh_q') || (store.get('kh_lite') === '1' ? 'low' : 'high');
+let quality = store.get('kh_q') || (store.get('kh_lite') === '1' ? 'low' : (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)||window.Capacitor?'mid':'high'));
 function setQualityClass() { document.body.classList.remove('q-high', 'q-mid', 'q-low'); document.body.classList.add('q-' + quality); }
 setQualityClass();
 
