@@ -7,6 +7,7 @@ fs.rmSync(dst, { recursive: true, force: true });
 fs.cpSync(src, dst, { recursive: true });
 const f = path.join(dst, 'index.html');
 let h = fs.readFileSync(f, 'utf8');
-h = h.replace('<script src="i18n.js">', `<script>window.KH_SERVER='${SERVER}'</script>\n<script src="i18n.js">`);
+h = h.replace(/<script src="i18n\.js[^"]*">/, (m) => `<script>window.KH_SERVER='${SERVER}'</script>\n${m}`);
+if (!h.includes('KH_SERVER')) throw new Error('KH_SERVER eklenemedi');
 fs.writeFileSync(f, h);
 console.log('www hazır');
