@@ -18,7 +18,7 @@ workflows:
       - name: Bağımlılıklar
         script: cd mobile && npm ci
       - name: iOS projesini eşitle
-        script: cd mobile && npx cap sync ios
+        script: cd mobile && node sync-game.js && npx cap sync ios
       - name: Pod kurulumu
         script: cd mobile/ios/App && pod install
       - name: İmza ayarı

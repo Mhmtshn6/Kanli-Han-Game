@@ -4,7 +4,7 @@ window.io = function () {
   const handlers = {};
   const fire = (ev, a) => (handlers[ev] || []).forEach(f => f(a));
   const conn = new signalR.HubConnectionBuilder()
-    .withUrl('/kanli-han-hub')
+    .withUrl((window.KH_SERVER || '') + '/kanli-han-hub') // uygulamada KH_SERVER sunucu adresidir
     .withAutomaticReconnect([0, 1000, 2000, 5000, 10000, 10000, 15000, 30000])
     .build();
   const sock = {

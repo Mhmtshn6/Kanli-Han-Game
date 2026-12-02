@@ -545,7 +545,7 @@ function hostRow() {
   const t = S.timerEnd || S.paused;
   return `<div class="hostrow">👑 ${t ? `<button class="chip" id="pause">${S.paused ? '▶️ Devam' : '⏸️ Durdur'}</button><button class="chip" id="extend">➕30 sn</button>` : ''}<button class="chip" id="force">⏭️ Geç</button></div>`;
 }
-function inviteLink() { return location.origin + location.pathname + '?oda=' + S.code; }
+function inviteLink() { return (window.KH_SERVER ? window.KH_SERVER + '/oyunlar/kanli-han-v3/' : location.origin + location.pathname) + '?oda=' + S.code; }
 
 // ---------- lobi ----------
 function renderLobby() {
