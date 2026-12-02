@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0710">
+<meta name="description" content="Kanlı Han: arkadaşlarınla yüz yüze oynanan 3D kurt adam oyunu.">
+<title>Kanlı Han</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-phase="home">
+<div id="stage" aria-hidden="true"></div>
+<div id="app"></div>
+<div id="curtain" aria-hidden="true"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="i18n.js"></script>
+<script src="signalr.min.js"></script>
+<script src="socket-shim.js"></script>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+<script type="module">
+// three.js modül olarak yüklenir; GLB yükleyici ve iskelet kopyalayıcı ile birlikte global yapılır, sonra oyun betikleri sırayla gelir
+import * as THREE from 'three';
+import { GLTFLoader } from './vendor/GLTFLoader.min.js';
+import * as SkeletonUtils from './vendor/SkeletonUtils.min.js';
+window.THREE = THREE; window.GLTFLoader = GLTFLoader; window.SkeletonUtils = SkeletonUtils;
+for (const src of ['scene3d.js', 'fx.js', 'app.js']) await new Promise(res => { const e = document.createElement('script'); e.src = src; e.onload = e.onerror = res; document.body.appendChild(e); });
+</script>
+</body>
+</html>
