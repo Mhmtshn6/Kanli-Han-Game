@@ -8,7 +8,7 @@ workflows:
     environment:
       ios_signing:
         distribution_type: app_store
-        bundle_identifier: com.msyazilim.kanlihan
+        bundle_identifier: com.mehmetsahin.kanlihan
       vars:
         APP_STORE_APPLE_ID: 6841895172
       node: 20
