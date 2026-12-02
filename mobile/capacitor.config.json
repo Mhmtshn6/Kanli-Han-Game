@@ -1,0 +1,7 @@
+{
+  "appId": "com.msyazilim.kanlihan",
+  "appName": "Kanlı Han",
+  "webDir": "www",
+  "server": { "url": "https://msahinweb.store/oyunlar/kanli-han-v3/", "cleartext": false },
+  "android": { "allowMixedContent": true }
+}
