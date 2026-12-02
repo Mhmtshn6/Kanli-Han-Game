@@ -418,7 +418,7 @@ function tutorialUI() {
       <button class="btn primary big" id="tutNext">${last ? '✅ Bitti' : 'Sonraki ▶'}</button></div></div>`;
   } else {
     const t = ph === 'night' ? '🌙 Gece: Sen Kâhinsin 🔮. Aşağıdan bir eve dokunup onayla. O kişinin Kurt Adam olup olmadığını öğrenirsin. Kurt Adam da aynı anda birini avlıyor!'
-      : ph === 'day' ? '☀️ Sabah oldu. Duyuruları oku: gece neler olduğunu han söyler. Gerçek oyunda herkes burada tartışır. Hazır olunca "Oylamaya geç" de.'
+      : ph === 'day' ? '☀️ Sabah oldu. Duyuruları oku: gece neler olduğunu han söyler. Gerçek oyunda herkes burada tartışır. Hazır olunca "Oylamaya geçelim" de.'
       : ph === 'vote' ? '🗳️ Oylama: Kurt Adam sandığın kişiye dokunup oy ver ya da pas geç. En çok oy alan asılır. (Bu turda botlar pas geçiyor.)' : '';
     h = t ? `<div class="tut-tip">🎓 ${t}</div>` : '';
   }
