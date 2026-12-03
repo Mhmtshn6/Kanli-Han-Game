@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Düşen Sayılar</title>
+<style>
+html,body{margin:0;height:100%;background:#0b0b16;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;display:flex;align-items:center;justify-content:center}
+#geri{position:fixed;top:8px;left:12px;color:#fff;text-decoration:none;font:bold 26px system-ui;opacity:.6;z-index:5}
+</style>
+</head>
+<body>
+<a id="geri" href="/">←</a>
+<script src="ortak.js"></script>
+<script>
+// DÜŞEN SAYILAR: Sütuna dokun, blok oraya gider. Aynı sayılar değince birleşir. Aşağı kaydır = hızlı düşür.
+const SUT = 5, SAT = 7, CS = 72, BX = (LW - SUT * CS) / 2, BY = 130;
+const RENK = { 2: '#ef476f', 4: '#ff9f1c', 8: '#ffd166', 16: '#06d6a0', 32: '#118ab2', 64: '#7b2cbf', 128: '#f72585', 256: '#4cc9f0', 512: '#90be6d', 1024: '#f9c74f', 2048: '#ffffff', 4096: '#ff595e' };
+const renk = v => RENK[v] || '#e0e0e0';
+
+let g, anim, dusen, sonraki, puan, bitti, bitZaman, yeniRekor, faz, fazZaman, odak, zincir, hizli, enYuksek;
+
+function yeni() {
+  g = Array.from({ length: SAT }, () => Array(SUT).fill(0));
+  anim = Array.from({ length: SAT }, () => Array(SUT).fill(0));
+  puan = 0; bitti = false; bitZaman = 0; enYuksek = 8;
+  sonraki = degerUret();
+  dogur(2);
+}
+function degerUret() {
+  // en yüksek değere göre küçük sayılar ağırlıklı gelir
+  const ust = Math.max(8, enYuksek / 8), secenek = [];
+  for (let v = 2, a = 8; v <= ust; v *= 2, a = Math.max(1, a - 2)) for (let i = 0; i < a; i++) secenek.push(v);
+  return secenek[Math.floor(Math.random() * secenek.length)];
+}
+function dogur(sutun) {
+  if (enAltBos(sutun) < 0) { // sütun doluysa en boş sütundan doğ
+    let enIyi = sutun;
+    for (let c = 0; c < SUT; c++) if (enAltBos(c) > enAltBos(enIyi)) enIyi = c;
+    sutun = enIyi;
+    if (enAltBos(sutun) < 0) { bitir(); return; } // her yer dolu
+  }
+  dusen = { c: sutun, x: BX + sutun * CS, y: BY - CS, v: sonraki };
+  sonraki = degerUret();
+  faz = 'dus'; hizli = false;
+}
+function hiz() { return hizli ? 1600 : 45 + Math.min(160, puan / 150); }
+function enAltBos(c) { for (let r = SAT - 1; r >= 0; r--) if (!g[r][c]) return r; return -1; }
+// sütun üst dolu satırının y'si (blok altının geçebileceği sınır)
+function sutunUstY(c) { const r = enAltBos(c); return BY + (r + 1) * CS; }
+
+function sutunaGit(c) {
+  if (faz !== 'dus' || c === dusen.c) return;
+  const yon = Math.sign(c - dusen.c);
+  for (let k = dusen.c + yon; k !== c + yon; k += yon) {
+    if (enAltBos(k) < 0 || dusen.y + CS > sutunUstY(k) + 2) break; // sütun dolu ya da yolu kapalı
+    dusen.c = k;
+  }
+  ses(500, 0.03, 'triangle', 0.08);
+}
+
+function yerCekimi() {
+  for (let c = 0; c < SUT; c++) {
+    let yaz = SAT - 1;
+    for (let r = SAT - 1; r >= 0; r--) if (g[r][c]) {
+      if (yaz !== r) {
+        g[yaz][c] = g[r][c]; g[r][c] = 0;
+        if (odak && odak[0] === r && odak[1] === c) odak = [yaz, c];
+      }
+      yaz--;
+    }
+  }
+}
+function komsular(r, c) {
+  return [[r + 1, c], [r, c - 1], [r, c + 1], [r - 1, c]].filter(([a, b]) => a >= 0 && b >= 0 && a < SAT && b < SUT && g[a][b] === g[r][c]);
+}
+function birlestirBir() {
+  let hedef = null;
+  if (odak && g[odak[0]][odak[1]] && komsular(...odak).length) hedef = odak;
+  else for (let r = SAT - 1; r >= 0 && !hedef; r--) for (let c = 0; c < SUT; c++) if (g[r][c] && komsular(r, c).length) { hedef = [r, c]; break; }
+  if (!hedef) return false;
+  const [r, c] = hedef, k = komsular(r, c), v = g[r][c];
+  for (const [a, b] of k) { patlat(BX + b * CS + CS / 2, BY + a * CS + CS / 2, renk(v), 8); g[a][b] = 0; }
+  const yv = v * Math.pow(2, k.length);
+  g[r][c] = yv; anim[r][c] = 0.4; odak = [r, c];
+  enYuksek = Math.max(enYuksek, yv);
+  zincir++;
+  const kazanc = yv * zincir;
+  puan += kazanc;
+  yaziEkle(BX + c * CS + CS / 2, BY + r * CS + CS / 2, '+' + kazanc, renk(yv), 24);
+  ses(300 + zincir * 110, 0.12, 'sine', 0.15);
+  if (zincir >= 2) salla(3 + zincir * 2);
+  return true;
+}
+
+function guncelle(dt) {
+  if (faz === 'dus') {
+    dusen.y += hiz() * dt;
+    dusen.x += (BX + dusen.c * CS - dusen.x) * Math.min(1, dt * 20);
+    const r = enAltBos(dusen.c);
+    const hedefY = BY + r * CS;
+    if (r < 0) { if (dusen.y >= BY - CS * 0.3) { bitir(); } return; }
+    if (dusen.y >= hedefY) {
+      g[r][dusen.c] = dusen.v; anim[r][dusen.c] = 0.25;
+      odak = [r, dusen.c]; zincir = 0;
+      ses(200, 0.05, 'triangle', 0.1);
+      faz = 'coz'; fazZaman = 0.1;
+    }
+  } else if (faz === 'coz') {
+    fazZaman -= dt;
+    if (fazZaman <= 0) {
+      if (birlestirBir()) { yerCekimi(); fazZaman = 0.2; }
+      else {
+        if (zincir >= 2) yaziEkle(LW / 2, BY + 200, 'x' + zincir + ' KOMBO!', '#ffd166', 40);
+        dogur(dusen.c);
+      }
+    }
+  }
+}
+function bitir() { bitti = true; bitZaman = 0; yeniRekor = rekorKaydet('dusen', puan); olumSesi(); salla(12); }
+
+// ---- girdi ----
+let bas = null;
+cv.addEventListener('pointerdown', e => {
+  if (bitti) { if (bitZaman > 0.8) yeni(); return; }
+  bas = konum(e);
+});
+cv.addEventListener('pointerup', e => {
+  if (!bas || bitti) return;
+  const s = konum(e), dy = s.y - bas.y, dx = s.x - bas.x;
+  if (dy > 50 && Math.abs(dy) > Math.abs(dx)) { if (faz === 'dus') hizli = true; }
+  else {
+    const c = Math.floor((s.x - BX) / CS);
+    if (c >= 0 && c < SUT) { if (c === dusen.c && faz === 'dus') hizli = true; else sutunaGit(c); }
+  }
+  bas = null;
+});
+addEventListener('keydown', e => {
+  if (bitti) { if (bitZaman > 0.8) yeni(); return; }
+  if (e.key === 'ArrowLeft') sutunaGit(Math.max(0, dusen.c - 1));
+  if (e.key === 'ArrowRight') sutunaGit(Math.min(SUT - 1, dusen.c + 1));
+  if (e.key === 'ArrowDown' || e.key === ' ') if (faz === 'dus') hizli = true;
+});
+
+function blokCiz(x, y, v, s = 1, alfa = 1) {
+  ctx.save(); ctx.globalAlpha = alfa;
+  ctx.translate(x + CS / 2, y + CS / 2); ctx.scale(s, s);
+  kutu(-CS / 2 + 3, -CS / 2 + 3, CS - 6, CS - 6, 12); ctx.fillStyle = renk(v); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.18)'; kutu(-CS / 2 + 6, -CS / 2 + 6, CS - 12, CS * 0.35, 9); ctx.fill();
+  metin(v, 0, 2, v >= 1000 ? 22 : v >= 100 ? 26 : 32, v === 8 || v === 2048 ? '#333' : '#fff');
+  ctx.restore();
+}
+
+yeni();
+dongu(dt => {
+  efektGuncelle(dt);
+  if (bitti) bitZaman += dt; else guncelle(dt);
+  for (let r = 0; r < SAT; r++) for (let c = 0; c < SUT; c++) anim[r][c] = Math.max(0, anim[r][c] - dt);
+
+  ctx.save(); sarsintiUygula();
+  arkaPlan('#10213a', '#0b0b16');
+  metin(puan, LW / 2, 50, 42);
+  metin('Rekor ' + Math.max(rekorAl('dusen'), puan), LW / 2, 86, 15, '#999');
+  // sonraki
+  metin('Sıradaki', 345, 40, 12, '#999');
+  ctx.save(); ctx.translate(320, 52); ctx.scale(0.7, 0.7); blokCiz(0, 0, sonraki); ctx.restore();
+
+  kutu(BX - 6, BY - 6, SUT * CS + 12, SAT * CS + 12, 14); ctx.fillStyle = '#1b2440'; ctx.fill();
+  for (let c = 0; c < SUT; c++) {
+    ctx.fillStyle = (faz === 'dus' && c === dusen.c) ? 'rgba(255,255,255,.07)' : (c % 2 ? '#1f2a4a' : '#222e52');
+    ctx.fillRect(BX + c * CS, BY, CS, SAT * CS);
+  }
+  // tehlike çizgisi
+  ctx.strokeStyle = 'rgba(255,77,109,.5)'; ctx.setLineDash([6, 6]); ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(BX, BY); ctx.lineTo(BX + SUT * CS, BY); ctx.stroke(); ctx.setLineDash([]);
+
+  for (let r = 0; r < SAT; r++) for (let c = 0; c < SUT; c++) if (g[r][c]) blokCiz(BX + c * CS, BY + r * CS, g[r][c], 1 + anim[r][c] * 0.5);
+  if (faz === 'dus' && !bitti) {
+    // iniş gölgesi
+    const r = enAltBos(dusen.c);
+    if (r >= 0) blokCiz(BX + dusen.c * CS, BY + r * CS, dusen.v, 1, 0.2);
+    blokCiz(dusen.x, dusen.y, dusen.v);
+  }
+  metin('Sütuna dokun • aşağı kaydır = düşür', LW / 2, BY + SAT * CS + 40, 14, '#667');
+  efektCiz();
+  ctx.restore();
+  if (bitti) bitisCiz(puan, rekorAl('dusen'), yeniRekor, bitZaman);
+});
+</script>
+</body>
+</html>

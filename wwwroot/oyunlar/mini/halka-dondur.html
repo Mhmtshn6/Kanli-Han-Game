@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Halka Döndür</title>
+<style>
+html,body{margin:0;height:100%;background:#0b0b16;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;display:flex;align-items:center;justify-content:center}
+#geri{position:fixed;top:8px;left:12px;color:#fff;text-decoration:none;font:bold 26px system-ui;opacity:.6;z-index:5}
+</style>
+</head>
+<body>
+<a id="geri" href="/">←</a>
+<script src="ortak.js"></script>
+<script>
+// HALKA DÖNDÜR: Sağa dokun = saat yönü, sola dokun = ters. Düşen topun rengi halkanın üst rengine denk gelmeli.
+const CX = LW / 2, CY = 500, R = 95, KAL = 24, TR = 14;
+const RENKLER = ['#ef476f', '#ffd166', '#06d6a0', '#4cc9f0'];
+const CEYREK = Math.PI / 2;
+const KAYMA = -Math.PI * 3 / 4; // 0. bölmenin ortası tam tepede olsun
+
+let aci, hedefAci, toplar, puan, kombo, bitti, bitZaman, yeniRekor, sayac, nabiz, basladi;
+
+function yeni() {
+  aci = 0; hedefAci = 0; toplar = []; puan = 0; kombo = 0; bitti = false; bitZaman = 0;
+  sayac = 0.5; nabiz = 0; basladi = false;
+}
+function topHizi() { return 170 + Math.min(330, puan * 5); }
+function aralik() { return Math.max(0.42, 1.0 - puan * 0.012); }
+
+// halkanın en üstündeki (ekranda -90°) bölmenin rengi
+function ustRenk() {
+  // i. bölme [i*90° + aci, (i+1)*90° + aci] aralığında; üst = -90°
+  let a = (-CEYREK - hedefAci - KAYMA) % (Math.PI * 2); // hedef açı: dönüş animasyonu sürerken de oyuncunun niyeti sayılır
+  if (a < 0) a += Math.PI * 2;
+  return Math.floor(a / CEYREK) % 4;
+}
+
+function guncelle(dt) {
+  aci += (hedefAci - aci) * Math.min(1, dt * 22);
+  nabiz = Math.max(0, nabiz - dt * 3);
+  if (!basladi) return;
+  sayac -= dt;
+  if (sayac <= 0) {
+    sayac = aralik();
+    const gokkusagi = puan > 10 && Math.random() < 0.07;
+    toplar.push({ y: -20, renk: gokkusagi ? -1 : Math.floor(Math.random() * 4), v: topHizi() });
+  }
+  for (const t of toplar) {
+    t.y += t.v * dt;
+    if (t.y >= CY - R - KAL / 2 - TR && !t.vurdu) {
+      t.vurdu = true;
+      const u = ustRenk();
+      if (t.renk === -1 || t.renk === u) {
+        kombo++;
+        const kazanc = t.renk === -1 ? 5 : 1;
+        puan += kazanc;
+        nabiz = 1;
+        patlat(CX, CY - R - KAL / 2, t.renk === -1 ? '#ffffff' : RENKLER[u], 14, 240);
+        ses(500 + Math.min(kombo, 20) * 40, 0.08, 'sine', 0.13);
+        if (t.renk === -1) yaziEkle(CX, CY - R - 60, '+5 GÖKKUŞAĞI', '#fff', 26);
+        if (kombo % 10 === 0) { yaziEkle(CX, 200, kombo + ' SERİ!', '#ffd166', 40); salla(6); ses(900, 0.2, 'square', 0.08); }
+      } else bitir(t);
+    }
+  }
+  toplar = toplar.filter(t => !t.vurdu);
+}
+function bitir(t) {
+  bitti = true; bitZaman = 0; salla(14); olumSesi();
+  patlat(CX, CY - R, RENKLER[t.renk] || '#fff', 40, 380);
+  yeniRekor = rekorKaydet('halka', puan);
+}
+function cevir(yon) {
+  if (!basladi) basladi = true;
+  hedefAci += yon * CEYREK; ses(350, 0.03, 'triangle', 0.07);
+}
+
+cv.addEventListener('pointerdown', e => {
+  if (bitti) { if (bitZaman > 0.8) yeni(); return; }
+  cevir(konum(e).x > LW / 2 ? 1 : -1);
+});
+addEventListener('keydown', e => {
+  if (bitti) { if (bitZaman > 0.8) yeni(); return; }
+  if (e.key === 'ArrowRight' || e.key === 'd') cevir(1);
+  if (e.key === 'ArrowLeft' || e.key === 'a') cevir(-1);
+});
+
+function ciz() {
+  arkaPlan('#1a0b2e', '#0b0b16');
+  // hedef çizgisi
+  ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.lineWidth = TR * 2;
+  ctx.beginPath(); ctx.moveTo(CX, 0); ctx.lineTo(CX, CY - R); ctx.stroke();
+  // halka
+  const s = 1 + nabiz * 0.06;
+  ctx.save(); ctx.translate(CX, CY); ctx.scale(s, s);
+  for (let i = 0; i < 4; i++) {
+    ctx.strokeStyle = RENKLER[i]; ctx.lineWidth = KAL; ctx.lineCap = 'butt';
+    ctx.beginPath(); ctx.arc(0, 0, R, KAYMA + aci + i * CEYREK + 0.04, KAYMA + aci + (i + 1) * CEYREK - 0.04); ctx.stroke();
+  }
+  ctx.restore();
+  // ortada puan
+  metin(puan, CX, CY - 8, 52);
+  metin('Rekor ' + Math.max(rekorAl('halka'), puan), CX, CY + 34, 14, '#999');
+  // toplar
+  for (const t of toplar) {
+    if (t.renk === -1) {
+      const g = ctx.createLinearGradient(CX - TR, t.y, CX + TR, t.y);
+      RENKLER.forEach((r, i) => g.addColorStop(i / 3, r));
+      ctx.fillStyle = g;
+    } else ctx.fillStyle = RENKLER[t.renk];
+    ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 15;
+    ctx.beginPath(); ctx.arc(CX, t.y, TR, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+  if (kombo >= 5) metin('Seri: ' + kombo, CX, 680, 18, '#ffd166');
+  if (!basladi && !bitti) {
+    metin('◀ Sola dokun   Sağa dokun ▶', CX, 200, 20, '#ccc');
+    metin('Topun rengini halkanın üstüne denk getir', CX, 235, 15, '#888');
+  }
+}
+
+yeni();
+dongu(dt => {
+  efektGuncelle(dt);
+  if (bitti) bitZaman += dt; else guncelle(dt);
+  ctx.save(); sarsintiUygula(); ciz(); efektCiz(); ctx.restore();
+  if (bitti) bitisCiz(puan, rekorAl('halka'), yeniRekor, bitZaman);
+});
+</script>
+</body>
+</html>

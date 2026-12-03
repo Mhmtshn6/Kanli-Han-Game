@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Top Birleştir</title>
+<style>
+html,body{margin:0;height:100%;background:#0b0b16;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;display:flex;align-items:center;justify-content:center}
+#geri{position:fixed;top:8px;left:12px;color:#fff;text-decoration:none;font:bold 26px system-ui;opacity:.6;z-index:5}
+</style>
+</head>
+<body>
+<a id="geri" href="/">←</a>
+<script src="ortak.js"></script>
+<script>
+// TOP BİRLEŞTİR: Topu bırak. Aynı renkte iki top değince birleşip bir üst renge/boyuta geçer.
+// Ekranın dolma sorunu için: sadece en küçük 4 renk gelir (küçükler daha sık), sıradaki top görünür,
+// ve her 25 birleştirmede bir "BOMBA" hakkı kazanırsın (en küçük toplardan birini patlatır).
+const KX1 = 20, KX2 = 380, ZEMIN = 700, CIZGI = 185, BIRAK_Y = 140;
+const RENK = ['#ef476f', '#ff8c42', '#ffd166', '#a7e163', '#06d6a0', '#4cc9f0', '#3a86ff', '#8338ec', '#ff5dc8', '#f1faee', '#ffc300'];
+const ADLAR = ['Kırmızı', 'Turuncu', 'Sarı', 'Açık yeşil', 'Yeşil', 'Turkuaz', 'Mavi', 'Mor', 'Pembe', 'Beyaz', 'ALTIN'];
+const yaricap = s => 14 + s * 7.5;
+const G = 1500;
+
+let toplar, elde, sonraki, elX, bekleme, puan, birlesme, bomba, bitti, bitZaman, yeniRekor, tehlike, enBuyuk, kimlik;
+
+function rastgeleSeviye() {
+  const r = Math.random() * 100;
+  return r < 40 ? 0 : r < 70 ? 1 : r < 90 ? 2 : 3;
+}
+function yeni() {
+  toplar = []; elde = rastgeleSeviye(); sonraki = rastgeleSeviye(); elX = LW / 2;
+  bekleme = 0; puan = 0; birlesme = 0; bomba = 0; bitti = false; bitZaman = 0; tehlike = 0; enBuyuk = 0; kimlik = 0;
+}
+function topEkle(x, y, s, vx = 0, vy = 0) {
+  toplar.push({ id: kimlik++, x, y, vx, vy, s, r: yaricap(s), yas: 0, olcek: 0.3 });
+}
+function birak() {
+  if (bekleme > 0 || bitti) return;
+  const r = yaricap(elde);
+  const x = Math.max(KX1 + r, Math.min(KX2 - r, elX));
+  topEkle(x, BIRAK_Y, elde, 0, 100);
+  toplar[toplar.length - 1].olcek = 1;
+  elde = sonraki; sonraki = rastgeleSeviye();
+  bekleme = 0.45; ses(300, 0.05, 'triangle', 0.08);
+}
+function bombaKullan() {
+  if (bomba <= 0 || !toplar.length) return;
+  // en küçük seviyedeki topları patlat
+  const enKucuk = Math.min(...toplar.map(t => t.s));
+  const silinen = toplar.filter(t => t.s === enKucuk);
+  for (const t of silinen) patlat(t.x, t.y, RENK[t.s], 16, 260);
+  toplar = toplar.filter(t => t.s !== enKucuk);
+  bomba--; salla(12); ses(120, 0.3, 'sawtooth', 0.12);
+  yaziEkle(LW / 2, 300, 'BOMBA! ' + silinen.length + ' top gitti', '#ff8c42', 28);
+}
+
+function fizik(dt) {
+  const ADIM = 6, h = dt / ADIM;
+  for (let k = 0; k < ADIM; k++) {
+    for (const t of toplar) {
+      t.vy += G * h;
+      t.x += t.vx * h; t.y += t.vy * h;
+      if (t.x - t.r < KX1) { t.x = KX1 + t.r; t.vx = Math.abs(t.vx) * 0.3; }
+      if (t.x + t.r > KX2) { t.x = KX2 - t.r; t.vx = -Math.abs(t.vx) * 0.3; }
+      if (t.y + t.r > ZEMIN) { t.y = ZEMIN - t.r; t.vy = -Math.abs(t.vy) * 0.2; t.vx *= 0.97; }
+    }
+    const silinecek = new Set(), eklenecek = [];
+    for (let i = 0; i < toplar.length; i++) {
+      const a = toplar[i];
+      for (let j = i + 1; j < toplar.length; j++) {
+        const b = toplar[j];
+        const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), en = a.r + b.r;
+        if (d >= en || d === 0) continue;
+        if (a.s === b.s && !silinecek.has(a.id) && !silinecek.has(b.id)) {
+          silinecek.add(a.id); silinecek.add(b.id);
+          eklenecek.push({ a, b });
+          continue;
+        }
+        const nx = dx / d, ny = dy / d, ust = en - d;
+        const ma = a.r * a.r, mb = b.r * b.r, top = ma + mb;
+        a.x -= nx * ust * mb / top; a.y -= ny * ust * mb / top;
+        b.x += nx * ust * ma / top; b.y += ny * ust * ma / top;
+        const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+        if (rv < 0) {
+          const imp = -(1.15) * rv / (1 / ma + 1 / mb);
+          a.vx -= imp * nx / ma; a.vy -= imp * ny / ma;
+          b.vx += imp * nx / mb; b.vy += imp * ny / mb;
+        }
+      }
+    }
+    if (silinecek.size) {
+      toplar = toplar.filter(t => !silinecek.has(t.id));
+      for (const { a, b } of eklenecek) birlestir(a, b);
+    }
+  }
+  for (const t of toplar) { t.vx *= 0.995; t.yas += dt; t.olcek = Math.min(1, t.olcek + dt * 5); }
+}
+
+function birlestir(a, b) {
+  const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
+  patlat(x, y, RENK[a.s], 14, 220);
+  birlesme++;
+  if (a.s === RENK.length - 1) { // iki altın: ikisi de yok olur, büyük ödül
+    puan += 2000; salla(18);
+    yaziEkle(x, y, 'EFSANE! +2000', '#ffc300', 36);
+    ses(1200, 0.4, 'square', 0.1);
+  } else {
+    const s = a.s + 1;
+    topEkle(x, y, s, (a.vx + b.vx) / 2, (a.vy + b.vy) / 2 - 60);
+    const kazanc = (s + 1) * (s + 1) * 2;
+    puan += kazanc;
+    yaziEkle(x, y - 20, '+' + kazanc, RENK[s], 18 + s * 2);
+    ses(260 + s * 70, 0.12, 'sine', 0.14);
+    if (s > enBuyuk) { enBuyuk = s; if (s >= 5) { yaziEkle(LW / 2, 260, 'YENİ: ' + ADLAR[s] + '!', RENK[s], 32); salla(8); } }
+  }
+  if (birlesme % 25 === 0) { bomba++; yaziEkle(LW / 2, 330, '💣 BOMBA KAZANDIN', '#ff8c42', 26); ses(880, 0.15, 'square', 0.08); }
+}
+
+function guncelle(dt) {
+  bekleme = Math.max(0, bekleme - dt);
+  fizik(dt);
+  // tehlike: yerleşmiş bir top çizginin üstünde kalırsa
+  const ustte = toplar.some(t => t.yas > 1 && t.y - t.r < CIZGI);
+  tehlike = ustte ? tehlike + dt : Math.max(0, tehlike - dt * 2);
+  if (tehlike > 2.5) {
+    bitti = true; bitZaman = 0; olumSesi(); salla(14);
+    yeniRekor = rekorKaydet('top', puan);
+  }
+}
+
+// ---- girdi ----
+let basili = false;
+cv.addEventListener('pointerdown', e => {
+  if (bitti) { if (bitZaman > 0.8) yeni(); return; }
+  const { x, y } = konum(e);
+  if (bomba > 0 && Math.hypot(x - 345, y - 60) < 30) { bombaKullan(); return; }
+  basili = true; elX = x;
+});
+cv.addEventListener('pointermove', e => { const { x } = konum(e); elX = x; });
+cv.addEventListener('pointerup', () => { if (basili) birak(); basili = false; });
+addEventListener('keydown', e => {
+  if (bitti) { if (bitZaman > 0.8) yeni(); return; }
+  if (e.key === 'ArrowLeft') elX -= 20;
+  if (e.key === 'ArrowRight') elX += 20;
+  if (e.key === ' ' || e.key === 'ArrowDown') birak();
+  if (e.key === 'b') bombaKullan();
+});
+
+function topCiz(x, y, s, olcek = 1, alfa = 1) {
+  const r = yaricap(s) * olcek;
+  ctx.globalAlpha = alfa;
+  const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r);
+  g.addColorStop(0, '#ffffffaa'); g.addColorStop(0.25, RENK[s]); g.addColorStop(1, RENK[s]);
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.globalAlpha = 1;
+}
+
+function ciz() {
+  arkaPlan('#14213d', '#0b0b16');
+  // kap
+  ctx.fillStyle = 'rgba(255,255,255,.04)'; ctx.fillRect(KX1, CIZGI - 40, KX2 - KX1, ZEMIN - CIZGI + 40);
+  ctx.strokeStyle = '#3a506b'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(KX1, CIZGI - 40); ctx.lineTo(KX1, ZEMIN); ctx.lineTo(KX2, ZEMIN); ctx.lineTo(KX2, CIZGI - 40); ctx.stroke();
+  // tehlike çizgisi
+  const yanip = tehlike > 0 ? 0.4 + Math.abs(Math.sin(performance.now() / 100)) * 0.6 : 0.3;
+  ctx.strokeStyle = 'rgba(255,77,109,' + yanip + ')'; ctx.setLineDash([8, 8]); ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(KX1, CIZGI); ctx.lineTo(KX2, CIZGI); ctx.stroke(); ctx.setLineDash([]);
+  if (tehlike > 0) metin('TEHLİKE ' + Math.max(0, 2.5 - tehlike).toFixed(1), LW / 2, CIZGI + 20, 16, '#ff4d6d');
+
+  // eldeki top + kılavuz çizgi
+  if (!bitti) {
+    const r = yaricap(elde), x = Math.max(KX1 + r, Math.min(KX2 - r, elX));
+    ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x, BIRAK_Y + r); ctx.lineTo(x, ZEMIN); ctx.stroke();
+    topCiz(x, BIRAK_Y, elde, 1, bekleme > 0 ? 0.4 : 1);
+  }
+  for (const t of toplar) topCiz(t.x, t.y, t.s, t.olcek);
+
+  metin(puan, 30, 45, 34, '#fff', 'left');
+  metin('Rekor ' + Math.max(rekorAl('top'), puan), 30, 78, 14, '#999', 'left');
+  // sıradaki
+  metin('Sıradaki', 240, 38, 12, '#999');
+  topCiz(240, 70, sonraki, 18 / yaricap(sonraki));
+  // bomba
+  ctx.globalAlpha = bomba > 0 ? 1 : 0.3;
+  ctx.fillStyle = '#2b2d42'; ctx.beginPath(); ctx.arc(345, 60, 26, 0, Math.PI * 2); ctx.fill();
+  metin('💣', 345, 58, 24); metin(bomba, 365, 80, 14, '#ff8c42');
+  ctx.globalAlpha = 1;
+  // renk sırası
+  RENK.forEach((r, i) => { ctx.fillStyle = r; ctx.beginPath(); ctx.arc(40 + i * 32, 712, 8, 0, Math.PI * 2); ctx.fill(); });
+}
+
+yeni();
+dongu(dt => {
+  efektGuncelle(dt);
+  if (bitti) bitZaman += dt; else guncelle(dt);
+  ctx.save(); sarsintiUygula(); ciz(); efektCiz(); ctx.restore();
+  if (bitti) bitisCiz(puan, rekorAl('top'), yeniRekor, bitZaman);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Renk Zinciri</title>
+<style>
+html,body{margin:0;height:100%;background:#0b0b16;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;display:flex;align-items:center;justify-content:center}
+#geri{position:fixed;top:8px;left:12px;color:#fff;text-decoration:none;font:bold 26px system-ui;opacity:.6;z-index:5}
+</style>
+</head>
+<body>
+<a id="geri" href="/">←</a>
+<script src="ortak.js"></script>
+<script>
+// RENK ZİNCİRİ: Blokları yerleştir. Yan yana 3+ aynı sayı birleşip ikiye katlanır. Dolu satır/sütun patlar.
+const N = 8, CS = 44, BX = (LW - N * CS) / 2, BY = 120;
+const TEPSI_Y = 600, TEPSI_X = [70, 200, 330];
+const RENK = { 2: '#ef476f', 4: '#ff9f1c', 8: '#ffd166', 16: '#06d6a0', 32: '#118ab2', 64: '#7b2cbf', 128: '#f72585', 256: '#4cc9f0', 512: '#90be6d', 1024: '#f9c74f', 2048: '#ffffff' };
+const renk = v => RENK[v] || '#e0e0e0';
+const SEKILLER = [
+  [[0,0]], [[0,0],[1,0]], [[0,0],[0,1]], [[0,0],[1,0],[2,0]], [[0,0],[0,1],[0,2]],
+  [[0,0],[1,0],[0,1]], [[0,0],[1,0],[1,1]], [[0,0],[0,1],[1,1]], [[1,0],[0,1],[1,1]],
+  [[0,0],[1,0],[0,1],[1,1]], [[0,0],[0,1],[0,2],[1,2]], [[0,0],[1,0],[2,0],[2,1]],
+  [[0,0],[1,0],[2,0],[1,1]], [[0,0],[1,0],[2,0],[3,0]], [[0,0],[0,1],[0,2],[0,3]], [[1,0],[1,1],[0,2],[1,2]]
+];
+
+let g, anim, tepsi, puan, enYuksek, bitti, bitZaman, yeniRekor, surukle;
+
+function yeni() {
+  g = Array.from({ length: N }, () => Array(N).fill(0));
+  anim = Array.from({ length: N }, () => Array(N).fill(0));
+  puan = 0; enYuksek = 2; bitti = false; bitZaman = 0; surukle = null;
+  tepsi = [parcaUret(), parcaUret(), parcaUret()];
+}
+
+function parcaUret() {
+  const sekil = SEKILLER[Math.floor(Math.random() * SEKILLER.length)];
+  const havuz = [2, 2, 2, 4, 4, 8];
+  if (enYuksek >= 64) havuz.push(16);
+  if (enYuksek >= 256) havuz.push(32);
+  let hucreler;
+  for (let deneme = 0; deneme < 30; deneme++) {
+    hucreler = sekil.map(([x, y]) => ({ x, y, v: havuz[Math.floor(Math.random() * havuz.length)] }));
+    if (!parcaKendiBirlesir(hucreler)) break;
+  }
+  const w = Math.max(...sekil.map(c => c[0])) + 1, h = Math.max(...sekil.map(c => c[1])) + 1;
+  return { hucreler, w, h };
+}
+// parça kendi içinde 3'lü grup oluşturmasın
+function parcaKendiBirlesir(h) {
+  for (const c of h) {
+    const grup = new Set([c]), yigin = [c];
+    while (yigin.length) {
+      const a = yigin.pop();
+      for (const b of h) if (!grup.has(b) && b.v === a.v && Math.abs(a.x - b.x) + Math.abs(a.y - b.y) === 1) { grup.add(b); yigin.push(b); }
+    }
+    if (grup.size >= 3) return true;
+  }
+  return false;
+}
+
+function sigarMi(p, gx, gy) {
+  for (const c of p.hucreler) {
+    const x = gx + c.x, y = gy + c.y;
+    if (x < 0 || y < 0 || x >= N || y >= N || g[y][x]) return false;
+  }
+  return true;
+}
+function herhangiSigar(p) {
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (sigarMi(p, x, y)) return true;
+  return false;
+}
+
+function grupBul(x, y) {
+  const v = g[y][x], gor = new Set([y * N + x]), yigin = [[x, y]], sonuc = [];
+  while (yigin.length) {
+    const [a, b] = yigin.pop(); sonuc.push([a, b]);
+    for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      const nx = a + dx, ny = b + dy;
+      if (nx >= 0 && ny >= 0 && nx < N && ny < N && g[ny][nx] === v && !gor.has(ny * N + nx)) { gor.add(ny * N + nx); yigin.push([nx, ny]); }
+    }
+  }
+  return sonuc;
+}
+const merkez = (x, y) => [BX + x * CS + CS / 2, BY + y * CS + CS / 2];
+
+function yerlestir(p, gx, gy) {
+  let aktif = [];
+  for (const c of p.hucreler) {
+    const x = gx + c.x, y = gy + c.y;
+    g[y][x] = c.v; anim[y][x] = 0.3; aktif.push([x, y]);
+  }
+  puan += p.hucreler.length;
+  ses(300, 0.06, 'triangle');
+
+  // birleştirme zinciri
+  let zincir = 0;
+  while (aktif.length) {
+    const sonraki = [];
+    for (const [x, y] of aktif) {
+      if (!g[y][x]) continue;
+      const grup = grupBul(x, y);
+      if (grup.length < 3) continue;
+      const v = g[y][x];
+      for (const [a, b] of grup) { g[b][a] = 0; patlat(...merkez(a, b), renk(v), 6, 150); }
+      g[y][x] = v * 2; anim[y][x] = 0.5;
+      enYuksek = Math.max(enYuksek, v * 2);
+      zincir++;
+      const kazanc = v * 2 * grup.length * zincir;
+      puan += kazanc;
+      yaziEkle(...merkez(x, y), '+' + kazanc, renk(v * 2), 22);
+      ses(400 + zincir * 120, 0.12, 'sine', 0.15);
+      sonraki.push([x, y]);
+    }
+    aktif = sonraki;
+  }
+  if (zincir >= 2) { yaziEkle(LW / 2, BY + N * CS / 2, 'x' + zincir + ' ZİNCİR!', '#ffd166', 40); salla(6 + zincir * 2); }
+
+  // dolu satır/sütun temizle
+  const satirlar = [], sutunlar = [];
+  for (let i = 0; i < N; i++) {
+    if (g[i].every(v => v)) satirlar.push(i);
+    if (g.every(r => r[i])) sutunlar.push(i);
+  }
+  const hat = satirlar.length + sutunlar.length;
+  if (hat) {
+    for (const y of satirlar) for (let x = 0; x < N; x++) { if (g[y][x]) patlat(...merkez(x, y), renk(g[y][x]), 5); g[y][x] = 0; }
+    for (const x of sutunlar) for (let y = 0; y < N; y++) { if (g[y][x]) patlat(...merkez(x, y), renk(g[y][x]), 5); g[y][x] = 0; }
+    const kazanc = 80 * hat * hat;
+    puan += kazanc;
+    yaziEkle(LW / 2, BY - 20 + N * CS / 2, hat > 1 ? hat + 'x TEMİZ! +' + kazanc : 'TEMİZ! +' + kazanc, '#06d6a0', 34);
+    salla(10); ses(700, 0.2, 'square', 0.08);
+  }
+}
+
+function tepsiKontrol() {
+  if (tepsi.every(p => !p)) tepsi = [parcaUret(), parcaUret(), parcaUret()];
+  if (!tepsi.some(p => p && herhangiSigar(p))) {
+    bitti = true; bitZaman = 0; yeniRekor = rekorKaydet('renk', puan); olumSesi();
+  }
+}
+
+// ---- girdi ----
+function surukleHedef(px, py, p) {
+  const sx = px - p.w * CS / 2, sy = py - 90 - p.h * CS / 2;
+  return { sx, sy, gx: Math.round((sx - BX) / CS), gy: Math.round((sy - BY) / CS) };
+}
+cv.addEventListener('pointerdown', e => {
+  const { x, y } = konum(e);
+  if (bitti) { if (bitZaman > 0.8) yeni(); return; }
+  if (y < TEPSI_Y - 70) return;
+  let en = -1, ed = 70;
+  TEPSI_X.forEach((tx, i) => { if (tepsi[i] && Math.abs(x - tx) < ed) { ed = Math.abs(x - tx); en = i; } });
+  if (en >= 0) { surukle = { i: en, x, y }; ses(500, 0.03); }
+});
+cv.addEventListener('pointermove', e => { if (surukle) Object.assign(surukle, konum(e)); });
+cv.addEventListener('pointerup', () => {
+  if (!surukle) return;
+  const p = tepsi[surukle.i], h = surukleHedef(surukle.x, surukle.y, p);
+  if (sigarMi(p, h.gx, h.gy)) { yerlestir(p, h.gx, h.gy); tepsi[surukle.i] = null; surukle = null; tepsiKontrol(); }
+  else surukle = null;
+});
+
+// ---- çizim ----
+function hucreCiz(x, y, s, v, alfa = 1) {
+  ctx.globalAlpha = alfa;
+  kutu(x + 2, y + 2, s - 4, s - 4, s * 0.18);
+  ctx.fillStyle = renk(v); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.18)';
+  kutu(x + 4, y + 4, s - 8, (s - 8) * 0.4, s * 0.14); ctx.fill();
+  metin(v, x + s / 2, y + s / 2 + 1, v >= 1000 ? s * 0.3 : v >= 100 ? s * 0.36 : s * 0.44, v === 8 || v >= 2048 ? '#333' : '#fff');
+  ctx.globalAlpha = 1;
+}
+
+yeni();
+dongu(dt => {
+  efektGuncelle(dt);
+  if (bitti) bitZaman += dt;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) anim[y][x] = Math.max(0, anim[y][x] - dt);
+
+  ctx.save(); sarsintiUygula();
+  arkaPlan();
+  metin(puan, LW / 2, 55, 44);
+  metin('Rekor ' + Math.max(rekorAl('renk'), puan), LW / 2, 92, 16, '#999');
+
+  // tahta
+  kutu(BX - 6, BY - 6, N * CS + 12, N * CS + 12, 12); ctx.fillStyle = '#1e1b33'; ctx.fill();
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    kutu(BX + x * CS + 2, BY + y * CS + 2, CS - 4, CS - 4, 7); ctx.fillStyle = '#2a2645'; ctx.fill();
+  }
+  // gölge önizleme
+  let hedef = null;
+  if (surukle) {
+    const p = tepsi[surukle.i]; hedef = surukleHedef(surukle.x, surukle.y, p);
+    if (sigarMi(p, hedef.gx, hedef.gy)) for (const c of p.hucreler) hucreCiz(BX + (hedef.gx + c.x) * CS, BY + (hedef.gy + c.y) * CS, CS, c.v, 0.3);
+  }
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (g[y][x]) {
+    const s = 1 + anim[y][x] * 0.5;
+    const [cx, cy] = merkez(x, y);
+    ctx.save(); ctx.translate(cx, cy); ctx.scale(s, s);
+    hucreCiz(-CS / 2, -CS / 2, CS, g[y][x]); ctx.restore();
+  }
+  // tepsi
+  tepsi.forEach((p, i) => {
+    if (!p || (surukle && surukle.i === i)) return;
+    const k = 28, sigar = herhangiSigar(p);
+    const ox = TEPSI_X[i] - p.w * k / 2, oy = TEPSI_Y - p.h * k / 2 + 20;
+    for (const c of p.hucreler) hucreCiz(ox + c.x * k, oy + c.y * k, k, c.v, sigar ? 1 : 0.3);
+  });
+  if (surukle) {
+    const p = tepsi[surukle.i];
+    for (const c of p.hucreler) hucreCiz(hedef.sx + c.x * CS, hedef.sy + c.y * CS, CS, c.v, 0.9);
+  }
+  efektCiz();
+  ctx.restore();
+  if (bitti) bitisCiz(puan, rekorAl('renk'), yeniRekor, bitZaman);
+});
+</script>
+</body>
+</html>

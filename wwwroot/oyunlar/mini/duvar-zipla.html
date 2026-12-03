@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Duvar Zıpla</title>
+<style>
+html,body{margin:0;height:100%;background:#0b0b16;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;display:flex;align-items:center;justify-content:center}
+#geri{position:fixed;top:8px;left:12px;color:#fff;text-decoration:none;font:bold 26px system-ui;opacity:.6;z-index:5}
+</style>
+</head>
+<body>
+<a id="geri" href="/">←</a>
+<script src="ortak.js"></script>
+<script>
+// DUVAR ZIPLA: Dokun = karşı duvara zıpla. Dikenlerden kaç, havadayken altınları topla.
+const DW = 34, PR = 16, PY = 520, ZIPLAMA = 0.22;
+const SOL_X = DW + PR, SAG_X = LW - DW - PR;
+
+let taraf, ziplama, bekleyen, mesafe, hizV, dikenler, altinlar, sonUc, puan, altinSay, bitti, bitZaman, yeniRekor, iz, oyuncuX, basladi;
+
+function yeni() {
+  taraf = 0; ziplama = -1; bekleyen = false; mesafe = 0; dikenler = []; altinlar = [];
+  sonUc = 500; puan = 0; altinSay = 0; bitti = false; bitZaman = 0; iz = []; oyuncuX = SOL_X; basladi = false;
+}
+const ekranY = wy => PY - (wy - mesafe);
+
+function uret() {
+  while (sonUc < mesafe + 900) {
+    const bosluk = Math.max(70, hizV * (ZIPLAMA + 0.12) + 30 + Math.random() * 120);
+    const t = Math.random() < 0.5 ? 0 : 1;
+    const uz = 50 + Math.random() * (60 + Math.min(120, mesafe / 60));
+    const bas = sonUc + bosluk;
+    dikenler.push({ t, bas, son: bas + uz });
+    // ortaya altın
+    if (Math.random() < 0.5) altinlar.push({ wy: bas - bosluk / 2, alindi: false });
+    // bazen aynı tarafa art arda diken (kısa aralıkla)
+    if (Math.random() < 0.3) {
+      const b2 = bas + uz + 40 + Math.random() * 40, u2 = 40 + Math.random() * 60;
+      dikenler.push({ t, bas: b2, son: b2 + u2 });
+      sonUc = b2 + u2;
+    } else sonUc = bas + uz;
+  }
+  dikenler = dikenler.filter(d => ekranY(d.son) < LH + 50);
+  altinlar = altinlar.filter(a => ekranY(a.wy) < LH + 50 && !a.alindi);
+}
+
+function zipla() {
+  if (!basladi) { basladi = true; }
+  if (ziplama >= 0) { bekleyen = true; return; }
+  ziplama = 0; ses(520 + Math.random() * 60, 0.06, 'triangle', 0.1);
+}
+function bitir() {
+  bitti = true; bitZaman = 0; salla(14); olumSesi();
+  patlat(oyuncuX, PY, '#4cc9f0', 40, 380);
+  yeniRekor = rekorKaydet('duvar', puan);
+}
+
+function guncelle(dt) {
+  if (!basladi) { hizV = 0; return; }
+  hizV = 260 + Math.min(340, mesafe * 0.04);
+  mesafe += hizV * dt;
+  puan = Math.floor(mesafe / 10) + altinSay * 10;
+  let havada = false;
+  if (ziplama >= 0) {
+    ziplama += dt;
+    const k = Math.min(1, ziplama / ZIPLAMA);
+    const bas = taraf === 0 ? SOL_X : SAG_X, son = taraf === 0 ? SAG_X : SOL_X;
+    oyuncuX = bas + (son - bas) * (1 - Math.pow(1 - k, 2));
+    havada = true;
+    if (k >= 1) {
+      taraf = 1 - taraf; ziplama = -1; havada = false;
+      patlat(oyuncuX, PY, '#ffffff', 5, 100);
+      if (bekleyen) { bekleyen = false; zipla(); }
+    }
+  } else oyuncuX = taraf === 0 ? SOL_X : SAG_X;
+  uret();
+  // çarpışma: duvardayken dikenle aynı hizada
+  if (!havada) for (const d of dikenler) {
+    if (d.t === taraf && mesafe + PR - 4 > d.bas && mesafe - PR + 4 < d.son) { bitir(); return; }
+  }
+  // zıplamanın ilk/son anı da duvara yakın: kenarda dikenler
+  if (havada) {
+    const kenar = oyuncuX < DW + PR + 10 ? 0 : oyuncuX > LW - DW - PR - 10 ? 1 : -1;
+    if (kenar >= 0) for (const d of dikenler) if (d.t === kenar && mesafe + PR - 6 > d.bas && mesafe - PR + 6 < d.son) { bitir(); return; }
+  }
+  for (const a of altinlar) {
+    if (!a.alindi && Math.hypot(oyuncuX - LW / 2, ekranY(a.wy) - PY) < PR + 18) {
+      a.alindi = true; altinSay++;
+      yaziEkle(LW / 2, PY - 40, '+10', '#ffd166', 26);
+      patlat(LW / 2, PY, '#ffd166', 12, 200); ses(1100, 0.08, 'sine', 0.12);
+    }
+  }
+  iz.push({ x: oyuncuX, y: PY });
+  if (iz.length > 12) iz.shift();
+  for (const i of iz) i.y += hizV * dt;
+}
+
+cv.addEventListener('pointerdown', () => { if (bitti) { if (bitZaman > 0.8) yeni(); return; } zipla(); });
+addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'ArrowUp') { if (bitti) { if (bitZaman > 0.8) yeni(); return; } zipla(); } });
+
+function ciz() {
+  arkaPlan('#0d1b2a', '#1b263b');
+  // arka plan yıldızları (paralaks)
+  ctx.fillStyle = 'rgba(255,255,255,.25)';
+  for (let i = 0; i < 40; i++) {
+    const x = (i * 97) % LW, y = ((i * 173 + mesafe * 0.3) % LH);
+    ctx.fillRect(x, y, 2, 2);
+  }
+  // duvarlar
+  for (const t of [0, 1]) {
+    const x = t === 0 ? 0 : LW - DW;
+    ctx.fillStyle = '#415a77'; ctx.fillRect(x, 0, DW, LH);
+    ctx.fillStyle = '#34495e';
+    for (let y = (mesafe % 40) - 40; y < LH; y += 40) ctx.fillRect(x, y, DW, 3);
+  }
+  // dikenler
+  for (const d of dikenler) {
+    const y1 = ekranY(d.son), y2 = ekranY(d.bas);
+    const x = d.t === 0 ? DW : LW - DW, yon = d.t === 0 ? 1 : -1;
+    ctx.fillStyle = '#ff4d6d';
+    for (let y = y1; y < y2 - 1; y += 16) {
+      const yy = Math.min(16, y2 - y);
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + yon * 18, y + yy / 2); ctx.lineTo(x, y + yy); ctx.fill();
+    }
+  }
+  // altınlar
+  for (const a of altinlar) {
+    const y = ekranY(a.wy), s = Math.abs(Math.sin(mesafe * 0.02));
+    ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.ellipse(LW / 2, y, 12 * (0.3 + 0.7 * s), 12, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  // iz + oyuncu
+  if (!bitti) {
+    iz.forEach((t, i) => {
+      ctx.globalAlpha = i / iz.length * 0.4; ctx.fillStyle = '#4cc9f0';
+      ctx.beginPath(); ctx.arc(t.x, t.y, PR * i / iz.length, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+    ctx.shadowColor = '#4cc9f0'; ctx.shadowBlur = 20;
+    ctx.fillStyle = '#4cc9f0'; ctx.beginPath(); ctx.arc(oyuncuX, PY, PR, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(oyuncuX + (taraf === 0 ? 5 : -5), PY - 4, 4, 0, Math.PI * 2); ctx.fill();
+  }
+  metin(puan, LW / 2, 60, 44);
+  metin('Rekor ' + Math.max(rekorAl('duvar'), puan), LW / 2, 96, 15, '#999');
+  if (!basladi && !bitti) metin('Zıplamak için dokun', LW / 2, PY + 90, 22, 'rgba(255,255,255,' + (0.6 + Math.sin(performance.now() / 200) * 0.3) + ')');
+}
+
+yeni();
+dongu(dt => {
+  efektGuncelle(dt);
+  if (bitti) bitZaman += dt; else guncelle(dt);
+  ctx.save(); sarsintiUygula(); ciz(); efektCiz(); ctx.restore();
+  if (bitti) bitisCiz(puan, rekorAl('duvar'), yeniRekor, bitZaman);
+});
+</script>
+</body>
+</html>

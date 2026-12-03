@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Şerit Koşusu</title>
+<style>
+html,body{margin:0;height:100%;background:#0b0b16;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;display:flex;align-items:center;justify-content:center}
+#geri{position:fixed;top:8px;left:12px;color:#fff;text-decoration:none;font:bold 26px system-ui;opacity:.6;z-index:5}
+</style>
+</head>
+<body>
+<a id="geri" href="/">←</a>
+<script src="ortak.js"></script>
+<script>
+// ŞERİT KOŞUSU: Sağa sola kaydır. Kapılar sayını değiştirir, sayın duvardan büyükse kırarsın. Diken = ölüm.
+const HOR = 190, PY = 630, SERIT = 120;
+const p = z => 8 / (8 + Math.max(-1.1, z));
+const ekranY = z => HOR + (PY - HOR) * p(z);
+const seritX = (l, z) => LW / 2 + l * SERIT * p(z);
+
+let n, serit, px, mesafe, hizV, satirlar, sonrakiZ, puan, bonus, bitti, bitZaman, yeniRekor, sayac, nAnim;
+
+function yeni() {
+  n = 10; serit = 0; px = LW / 2; mesafe = 0; satirlar = []; sonrakiZ = 30;
+  bonus = 0; puan = 0; bitti = false; bitZaman = 0; sayac = 0; nAnim = 0;
+}
+const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+
+function satirUret(z) {
+  sayac++;
+  let ogeler = [null, null, null], tip;
+  const r = Math.random();
+  if (sayac % 2 === 1) { // kapı satırı
+    tip = 'kapi';
+    // x2 sadece sayı küçükken çıkar, yoksa sayı kontrolden çıkıyor
+    const iyi = () => n < 25 && Math.random() < 0.3 ? { op: 'x', k: 2 } : { op: '+', k: rnd(3, 6 + Math.floor(n * 0.15)) };
+    const kotu = () => Math.random() < 0.25 && n > 12 ? { op: '÷', k: 2 } : { op: '-', k: rnd(2, 4 + Math.floor(n * 0.3)) };
+    ogeler = [0, 1, 2].map(() => Math.random() < 0.5 ? iyi() : kotu());
+    if (!ogeler.some(o => o.op === '+' || o.op === 'x')) ogeler[rnd(0, 2)] = iyi();
+    ogeler = ogeler.map(o => ({ tur: 'kapi', ...o }));
+  } else if (r < 0.45) { // duvar satırı: hepsi duvar, en az biri kırılabilir
+    tip = 'duvar';
+    ogeler = [0, 1, 2].map(() => ({ tur: 'duvar', w: Math.max(1, Math.round(n * (0.5 + Math.random() * 1.1))) }));
+    ogeler[rnd(0, 2)].w = Math.max(1, Math.round(n * (0.25 + Math.random() * 0.4)));
+  } else if (r < 0.75) { // diken satırı
+    tip = 'diken';
+    const bos = rnd(0, 2);
+    ogeler = [0, 1, 2].map(i => i === bos ? { tur: 'para' } : (Math.random() < 0.7 ? { tur: 'diken' } : { tur: 'para' }));
+  } else { // tek duvar + boş yol
+    tip = 'tekduvar';
+    const d = rnd(0, 2);
+    ogeler = [0, 1, 2].map(i => i === d ? { tur: 'duvar', w: Math.max(1, Math.round(n * (0.4 + Math.random() * 0.8))) } : (Math.random() < 0.5 ? { tur: 'para' } : null));
+  }
+  satirlar.push({ z, ogeler, tip, bitti: false });
+}
+
+function carp(o) {
+  const x = seritX(serit, 0), y = PY - 30;
+  if (!o) return;
+  if (o.tur === 'kapi') {
+    const eski = n;
+    if (o.op === '+') n += o.k; else if (o.op === '-') n -= o.k; else if (o.op === 'x') n *= 2; else n = Math.floor(n / 2);
+    const iyi = n > eski;
+    yaziEkle(x, y - 60, (iyi ? '+' : '') + (n - eski), iyi ? '#06d6a0' : '#ff4d6d', 30);
+    patlat(x, y, iyi ? '#06d6a0' : '#ff4d6d', 12);
+    ses(iyi ? 700 : 200, 0.1, iyi ? 'sine' : 'square', 0.1);
+    nAnim = 0.3;
+    if (n <= 0) bitir();
+  } else if (o.tur === 'duvar') {
+    if (n > o.w) {
+      n -= o.w; bonus += 50;
+      yaziEkle(x, y - 60, 'KIRDIN! +50', '#ffd166', 30);
+      patlat(x, y - 20, '#bbb', 25, 320); salla(10); ses(150, 0.2, 'square', 0.12);
+      nAnim = 0.3;
+    } else bitir();
+  } else if (o.tur === 'diken') bitir();
+  else if (o.tur === 'para') { bonus += 25; ses(1200, 0.06, 'sine', 0.1); patlat(x, y - 10, '#ffd166', 8, 150); }
+}
+function bitir() {
+  if (bitti) return;
+  bitti = true; bitZaman = 0; salla(15); olumSesi();
+  patlat(px, PY - 30, '#4cc9f0', 40, 400);
+  yeniRekor = rekorKaydet('serit', puan);
+}
+
+function guncelle(dt) {
+  hizV = 20 + Math.min(24, mesafe * 0.02);
+  mesafe += hizV * dt;
+  puan = Math.floor(mesafe) + bonus;
+  px += (seritX(serit, 0) - px) * Math.min(1, dt * 16);
+  nAnim = Math.max(0, nAnim - dt);
+  for (const s of satirlar) {
+    s.z -= hizV * dt;
+    // tam duvar satırı yaklaşınca en az bir duvarın kırılabilir olduğundan emin ol
+    if (s.tip === 'duvar' && !s.bitti && s.z < 30) {
+      const duvarlar = s.ogeler.filter(o => o && o.tur === 'duvar');
+      if (duvarlar.length === 3 && !duvarlar.some(o => n > o.w)) {
+        const en = duvarlar.reduce((a, b) => (a.w < b.w ? a : b));
+        en.w = Math.floor(n * 0.5);
+        if (en.w < 1) s.ogeler[s.ogeler.indexOf(en)] = null;
+      }
+    }
+    if (!s.bitti && s.z <= 0) {
+      s.bitti = true;
+      const l = Math.round((px - LW / 2) / SERIT);
+      const o = s.ogeler[l + 1];
+      carp(o);
+      s.ogeler[l + 1] = o && o.tur !== 'diken' ? null : o;
+    }
+  }
+  satirlar = satirlar.filter(s => s.z > -0.7);
+  sonrakiZ -= hizV * dt;
+  if (sonrakiZ <= 0) { satirUret(80); sonrakiZ = 12 + hizV * 0.18; } // hızlandıkça satırlar açılır, tepki süresi kalsın
+}
+
+// ---- girdi ----
+let bas = null;
+function seritDegis(d) { const y = Math.max(-1, Math.min(1, serit + d)); if (y !== serit) { serit = y; ses(450, 0.04, 'triangle', 0.08); } }
+cv.addEventListener('pointerdown', e => {
+  if (bitti) { if (bitZaman > 0.8) yeni(); return; }
+  bas = konum(e);
+});
+cv.addEventListener('pointermove', e => {
+  if (!bas || bitti) return;
+  const s = konum(e);
+  if (Math.abs(s.x - bas.x) > 35) { seritDegis(Math.sign(s.x - bas.x)); bas = null; }
+});
+cv.addEventListener('pointerup', e => {
+  if (!bas || bitti) return;
+  const s = konum(e);
+  seritDegis(s.x < LW / 2 ? -1 : 1); bas = null;
+});
+addEventListener('keydown', e => {
+  if (bitti) { if (bitZaman > 0.8) yeni(); return; }
+  if (e.key === 'ArrowLeft' || e.key === 'a') seritDegis(-1);
+  if (e.key === 'ArrowRight' || e.key === 'd') seritDegis(1);
+});
+
+// ---- çizim ----
+function yolCiz() {
+  const sky = ctx.createLinearGradient(0, 0, 0, HOR);
+  sky.addColorStop(0, '#2b1055'); sky.addColorStop(1, '#d53a9d');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, LW, HOR);
+  // güneş
+  ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(LW / 2, HOR, 60, Math.PI, 0); ctx.fill();
+  ctx.fillStyle = '#140a26'; ctx.fillRect(0, HOR, LW, LH - HOR);
+  const yb = p(-1.1);
+  ctx.fillStyle = '#2a1f45';
+  ctx.beginPath();
+  ctx.moveTo(LW / 2, HOR); ctx.lineTo(LW / 2 + 1.5 * SERIT * yb, LH); ctx.lineTo(LW / 2 - 1.5 * SERIT * yb, LH); ctx.closePath(); ctx.fill();
+  // kenar çizgileri
+  ctx.strokeStyle = '#f72585'; ctx.lineWidth = 3;
+  for (const s of [-1.5, 1.5]) { ctx.beginPath(); ctx.moveTo(LW / 2, HOR); ctx.lineTo(LW / 2 + s * SERIT * yb, LH); ctx.stroke(); }
+  // kesik şerit çizgileri
+  ctx.strokeStyle = 'rgba(255,255,255,.35)';
+  for (const s of [-0.5, 0.5]) for (let z = -(mesafe % 6); z < 80; z += 6) {
+    const z2 = z + 3; if (z2 < -1.1) continue;
+    ctx.lineWidth = 4 * p(z);
+    ctx.beginPath(); ctx.moveTo(seritX(s, z), ekranY(z)); ctx.lineTo(seritX(s, z2), ekranY(z2)); ctx.stroke();
+  }
+}
+function ogeCiz(o, l, z) {
+  const k = p(z), x = seritX(l, z), y = ekranY(z), w = 100 * k, h = 80 * k;
+  ctx.globalAlpha = Math.max(0, Math.min(1, (80 - z) / 15, 1 + z * 1.5)); // uzakta belir, geçince sön
+  if (o.tur === 'kapi') {
+    const iyi = o.op === '+' || o.op === 'x';
+    ctx.fillStyle = iyi ? 'rgba(6,214,160,.35)' : 'rgba(255,77,109,.35)';
+    ctx.strokeStyle = iyi ? '#06d6a0' : '#ff4d6d'; ctx.lineWidth = 4 * k;
+    kutu(x - w / 2, y - h, w, h, 8 * k); ctx.fill(); ctx.stroke();
+    metin(o.op + o.k, x, y - h / 2, 34 * k, '#fff');
+  } else if (o.tur === 'duvar') {
+    const kirilir = n > o.w;
+    ctx.fillStyle = kirilir ? '#4a4e69' : '#6b2737';
+    kutu(x - w / 2, y - h * 1.1, w, h * 1.1, 6 * k); ctx.fill();
+    ctx.strokeStyle = kirilir ? '#06d6a0' : '#ff4d6d'; ctx.lineWidth = 4 * k; ctx.stroke();
+    ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 2 * k;
+    for (let i = 1; i < 4; i++) { ctx.beginPath(); ctx.moveTo(x - w / 2, y - h * 1.1 * i / 4); ctx.lineTo(x + w / 2, y - h * 1.1 * i / 4); ctx.stroke(); }
+    metin(o.w, x, y - h * 0.55, 36 * k, '#fff');
+  } else if (o.tur === 'diken') {
+    ctx.fillStyle = '#ff4d6d';
+    for (let i = 0; i < 3; i++) {
+      const bx = x - w / 2 + w * i / 3;
+      ctx.beginPath(); ctx.moveTo(bx, y); ctx.lineTo(bx + w / 6, y - h * 0.7); ctx.lineTo(bx + w / 3, y); ctx.fill();
+    }
+  } else if (o.tur === 'para') {
+    const s = Math.abs(Math.sin(mesafe * 0.8 + l));
+    ctx.fillStyle = '#ffd166';
+    ctx.beginPath(); ctx.ellipse(x, y - 30 * k, 14 * k * (0.3 + 0.7 * s), 14 * k, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+yeni();
+dongu(dt => {
+  efektGuncelle(dt);
+  if (bitti) bitZaman += dt; else guncelle(dt);
+  ctx.save(); sarsintiUygula();
+  yolCiz();
+  const sirali = [...satirlar].sort((a, b) => b.z - a.z);
+  for (const s of sirali) if (s.z > 0) s.ogeler.forEach((o, i) => o && ogeCiz(o, i - 1, s.z));
+  // oyuncu topu
+  if (!bitti) {
+    const r = 24 + Math.min(16, Math.log2(Math.max(1, n)) * 2) + nAnim * 20;
+    const zipla = Math.abs(Math.sin(mesafe * 1.2)) * 6;
+    ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(px, PY, r, r * 0.3, 0, 0, Math.PI * 2); ctx.fill();
+    const gr = ctx.createRadialGradient(px - r / 3, PY - r - zipla - r / 3, 2, px, PY - r - zipla, r);
+    gr.addColorStop(0, '#bde0fe'); gr.addColorStop(1, '#4361ee');
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(px, PY - r - zipla, r, 0, Math.PI * 2); ctx.fill();
+    metin(n, px, PY - r - zipla, Math.min(30, r * 0.9), '#fff');
+  }
+  // önünden geçen satırlar topun önünde çizilir
+  for (const s of sirali) if (s.z <= 0) s.ogeler.forEach((o, i) => o && ogeCiz(o, i - 1, s.z));
+  metin(puan, LW / 2, 40, 36);
+  metin('Rekor ' + Math.max(rekorAl('serit'), puan), LW / 2, 72, 14, 'rgba(255,255,255,.7)');
+  efektCiz();
+  ctx.restore();
+  if (bitti) bitisCiz(puan, rekorAl('serit'), yeniRekor, bitZaman);
+});
+</script>
+</body>
+</html>
