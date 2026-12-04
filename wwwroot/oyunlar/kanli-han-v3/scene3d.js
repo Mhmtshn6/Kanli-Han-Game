@@ -256,6 +256,7 @@
     const moon = new T.Group(); moon.position.set(-60, 70, -170); outside.add(moon);
     moon.add(new T.Mesh(new T.SphereGeometry(7, 24, 16), new T.MeshBasicMaterial({ color: 0xf2f0e6, fog: false })));
     const mg = glowSprite('rgba(200,215,255,.55)', 50); mg.material.fog = false; moon.add(mg);
+    const mh = glowSprite('rgba(140,165,255,.16)', 150); mh.material.fog = false; moon.add(mh);
   })();
   function dressWorld() {
     if (!GLL) return;
@@ -291,7 +292,7 @@
   const outHemi = new T.HemisphereLight(0x5a6aa8, 0x0a0c10, .35); outside.add(outHemi);
 
   // ================= KAOS: yağmur, şimşek, yarasalar, sürünen sis, rüzgâr =================
-  const chaos = { flash: 0, nextBolt: 6, gust: 0, nextGust: 10, shake: 0, heart: 0 };
+  const chaos = { nextHowl: 9, flash: 0, nextBolt: 6, gust: 0, nextGust: 10, shake: 0, heart: 0 };
   const RAIN_MAX = 1400, rainPos = new Float32Array(RAIN_MAX * 6), rainV = new Float32Array(RAIN_MAX);
   const rainGeo = new T.BufferGeometry(); rainGeo.setAttribute('position', new T.BufferAttribute(rainPos, 3));
   const rain = new T.LineSegments(rainGeo, new T.LineBasicMaterial({ color: 0x8fa0c8, transparent: true, opacity: .45 }));
@@ -305,6 +306,37 @@
   const bats = Array.from({ length: 10 }, (_, i) => { const sp = new T.Sprite(new T.SpriteMaterial({ map: batTex, transparent: true, depthWrite: false, color: 0x000000 })); sp.userData = { r: rnd(6, 16), h: rnd(6, 13), sp: rnd(.4, .9) * (i % 2 ? 1 : -1), ph: rnd(0, 6) }; outside.add(sp); return sp; });
   const fogTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); const gr = x.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(200,205,230,.55)'); gr.addColorStop(1, 'rgba(200,205,230,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); return new T.CanvasTexture(c); })();
   const fogs = Array.from({ length: 8 }, () => { const m = new T.Mesh(G('PlaneGeometry', 26, 26), new T.MeshBasicMaterial({ map: fogTex, transparent: true, opacity: .35, depthWrite: false, fog: false })); m.rotation.x = -Math.PI / 2; m.position.set(VC.x + rnd(-30, 30), rnd(.4, 1.6), VC.z + rnd(-30, 30)); m.userData.v = rnd(.6, 1.6); outside.add(m); return m; });
+  // ---- gece atmosferi: bulutlar, ateşböcekleri, şenlik ateşi kıvılcımları, baca dumanı ----
+  const softTex = (rgba) => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, rgba); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c); };
+  const cloudTex = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d'); for (let i = 0; i < 16; i++) { const px = 30 + Math.random() * 196, py = 45 + Math.random() * 40, r = 18 + Math.random() * 34; const g = x.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, 'rgba(34,40,64,.6)'); g.addColorStop(1, 'rgba(34,40,64,0)'); x.fillStyle = g; x.fillRect(0, 0, 256, 128); } return new T.CanvasTexture(c); })();
+  const clouds = Array.from({ length: 7 }, () => { const sp = new T.Sprite(new T.SpriteMaterial({ map: cloudTex, transparent: true, depthWrite: false, fog: false, opacity: .9 })); sp.scale.set(rnd(80, 120), rnd(30, 44), 1); sp.position.set(rnd(-180, 140), rnd(52, 86), rnd(-160, -120)); sp.userData.v = rnd(1.5, 3); outside.add(sp); return sp; });
+  const dotTex = softTex('rgba(255,255,255,1)');
+  const FF = 70, ffPos = new Float32Array(FF * 3), ffSeed = [];
+  for (let i = 0; i < FF; i++) { const a = Math.random() * 6.28, r = rnd(5, 17); ffSeed.push([VC.x + Math.cos(a) * r, rnd(.4, 2.6), VC.z + Math.sin(a) * r, Math.random() * 6.28, rnd(.3, .9)]); }
+  const ffGeo = new T.BufferGeometry(); ffGeo.setAttribute('position', new T.BufferAttribute(ffPos, 3));
+  const fireflies = new T.Points(ffGeo, new T.PointsMaterial({ color: 0xd8ff8a, size: .22, map: dotTex, transparent: true, depthWrite: false, blending: T.AdditiveBlending })); fireflies.frustumCulled = false; outside.add(fireflies);
+  const EM = 40, emPos = new Float32Array(EM * 3), emSeed = [], BF = new T.Vector3(VC.x + 6.5, 0, VC.z + 1.5);
+  for (let i = 0; i < EM; i++) emSeed.push([Math.random() * 2.4, rnd(.5, 1.3), rnd(-.5, .5), rnd(-.5, .5)]);
+  const emGeo = new T.BufferGeometry(); emGeo.setAttribute('position', new T.BufferAttribute(emPos, 3));
+  const embers = new T.Points(emGeo, new T.PointsMaterial({ color: 0xffa04a, size: .14, map: dotTex, transparent: true, depthWrite: false, blending: T.AdditiveBlending })); embers.frustumCulled = false; outside.add(embers);
+  const smokeTex = softTex('rgba(150,150,165,.55)');
+  function updateAtmos(dt, t) {
+    const nightish = model.mood === 'night' || model.mood === 'dusk', fancy = Q !== 'low';
+    clouds.forEach(c => { c.position.x += c.userData.v * dt; if (c.position.x > 160) c.position.x = -200; c.material.opacity = .9 * (1 - chaos.flash * .7); });
+    fireflies.visible = nightish && fancy;
+    if (fireflies.visible) { ffSeed.forEach(([x, y, z, ph, sp], i) => { ffPos[i * 3] = x + Math.sin(t * sp + ph) * 1.4; ffPos[i * 3 + 1] = y + Math.sin(t * sp * 1.7 + ph * 2) * .5; ffPos[i * 3 + 2] = z + Math.cos(t * sp * .8 + ph) * 1.4; }); ffGeo.attributes.position.needsUpdate = true; fireflies.material.opacity = .55 + Math.sin(t * 3.1) * .25; }
+    embers.visible = fancy;
+    if (embers.visible) { emSeed.forEach(([o, sp, dx, dz], i) => { const a = (t * sp + o) % 2.4; emPos[i * 3] = BF.x + dx * a + Math.sin(t * 3 + i) * .12; emPos[i * 3 + 1] = .7 + a * 1.7; emPos[i * 3 + 2] = BF.z + dz * a; }); emGeo.attributes.position.needsUpdate = true; }
+    for (const [, o] of houses) {
+      const U = o.g.userData; if (o.ph === undefined) o.ph = Math.random() * 6.28;
+      if (U.lit && U.wins) U.wins.forEach(mt => { if (mt.emissive) mt.emissiveIntensity = 1.6 * (.82 + .12 * Math.sin(t * 2.3 + o.ph) + .06 * Math.sin(t * 11.7 + o.ph * 3)); });
+      if (!fancy) { if (o.smoke) o.smoke.forEach(sm => { sm.visible = false; }); continue; }
+      if (!o.smoke) o.smoke = Array.from({ length: 5 }, (_, j) => { const sm = new T.Sprite(new T.SpriteMaterial({ map: smokeTex, transparent: true, depthWrite: false, opacity: 0 })); sm.userData.ph = j / 5; o.g.add(sm); return sm; });
+      const top = (U.top || 6.5) - 1.1;
+      o.smoke.forEach(sm => { const life = (t * .16 + sm.userData.ph + o.ph) % 1; sm.visible = U.lit !== false; sm.position.set(1.5 + Math.sin(t * .7 + o.ph + life * 3) * .35 + life * .8, top + life * 4.5, -1.3 - life); const sc = 1.1 + life * 3.2; sm.scale.set(sc, sc, 1); sm.material.opacity = .26 * Math.sin(Math.PI * life); });
+    }
+    if (model.mood === 'night') { chaos.nextHowl -= dt; if (chaos.nextHowl <= 0) { chaos.nextHowl = rnd(20, 40); window.KHFX && KHFX.play('howl'); } }
+  }
   function applyChaosQuality() {
     const c = QC();
     rainGeo.setDrawRange(0, c.rain * 2); rain.visible = c.rain > 0;
@@ -577,7 +609,7 @@
     if (!GLL) return makeProcHouse(name);
     const h = hashName(name), g = new T.Group();
     const doorLight = mesh(G('PlaneGeometry', 1.1, 1.9), new T.MeshBasicMaterial({ color: 0xffb860 }), 0, .95, 2.6, false, false); doorLight.visible = false; g.add(doorLight);
-    const glow = glowSprite('rgba(255,170,80,.3)', 5); glow.position.set(0, 2.2, 2.9); g.add(glow);
+    const glow = glowSprite('rgba(255,165,70,.5)', 8); glow.position.set(0, 2.4, 2.9); g.add(glow);
     const grave = new T.Group(); grave.visible = false; g.add(grave);
     grave.add(box(.22, 1.3, .16, MAT.stone, 0, .65, 0)); grave.add(box(.8, .2, .16, MAT.stone, 0, .95, 0));
     grave.add(mesh(G('SphereGeometry', .7, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), M({ color: 0x2a2018 }), 0, 0, 0));
@@ -1030,7 +1062,7 @@
   const MOODS = {
     dusk: { bg: 0x2a1830, fog: [0x2a1830, .014], moon: .5, mc: 0xffb59a, hemi: .4, torch: 1.4, star: .5 },
     dawn: { bg: 0x3a2638, fog: [0x4a3646, .012], moon: .5, mc: 0xffb090, hemi: .7, torch: .7, star: .15 },
-    night: { bg: 0x05081a, fog: [0x080b22, .016], moon: .85, mc: 0x9fb4ff, hemi: .3, torch: 1.2, star: 1 },
+    night: { bg: 0x070b24, fog: [0x0b1030, .011], moon: 1.25, mc: 0xa8bcff, hemi: .42, torch: 1.9, star: 1 },
     lobby: { bg: 0x0a0604, hemi: .32, chand: 1.5, fire: 1.8, table: .9, sun: 0, win: 0x1c2858, tint: 0xffb36b },
     day: { bg: 0x0a0604, hemi: .7, chand: 1.0, fire: 1.0, table: .6, sun: 1.6, win: 0xfff1c8, tint: 0xffd9a8 },
     vote: { bg: 0x080202, hemi: .16, chand: 2.0, fire: 2.2, table: 1.1, sun: 0, win: 0x4a0a14, tint: 0xff5a40 },
@@ -1154,7 +1186,7 @@
         rainGeo.attributes.position.needsUpdate = true;
       }
       bats.forEach(b => { if (!b.visible) return; const u = b.userData, a = t * u.sp + u.ph; b.position.set(VC.x + Math.cos(a) * u.r, u.h + Math.sin(t * 2 + u.ph) * 1.2, VC.z + Math.sin(a) * u.r); const f = .8 + Math.abs(Math.sin(t * 14 + u.ph)) * .6; b.scale.set(1.3 * f, 1.3 / f, 1); });
-      updateWalkers(dt, t); updateCine(dt, t);
+      updateWalkers(dt, t); updateCine(dt, t); updateAtmos(dt, t);
       fogs.forEach(f => { if (!f.visible) return; f.position.x += f.userData.v * dt; if (f.position.x > VC.x + 40) f.position.x = VC.x - 40; f.material.opacity = .3 + Math.sin(t * .3 + f.userData.v) * .1; });
     } else {
       scene.fog.density = 0;

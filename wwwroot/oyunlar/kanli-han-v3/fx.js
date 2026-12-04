@@ -52,6 +52,7 @@
     lose: () => [0, .5, 1].forEach((d, i) => tone('triangle', [330, 294, 220][i], [320, 280, 196][i], .9, .1, d)),
     tick: () => tone('square', 1200, 1200, .04, .03),
     thunder: () => { noise(140, 2.6, 1.1); noise(400, .5, .5, .05); noise(90, 3, .8, .4); },
+    howl: () => { tone('triangle', 300, 560, .7, .045); tone('triangle', 560, 610, 1.3, .045, .7); tone('triangle', 610, 360, 1.3, .04, 2); tone('sine', 1120, 1220, 1.3, .012, .7); },
     gust: () => noise(700, 1.8, .25, 0, 'bandpass'),
     heartbeat: () => [0, .9].forEach(heart),
     claw: () => { [0.15, .38, .61].forEach(d => { noise(2600, .28, .9, d, 'bandpass'); noise(600, .2, .5, d); }); tone('sawtooth', 150, 45, 1.2, .3, .1); tone('sawtooth', 90, 50, 1.4, .25, .8); },
