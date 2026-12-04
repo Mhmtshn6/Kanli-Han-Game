@@ -206,13 +206,29 @@
       spots.forEach(([x, z, s0, r0], i) => { q4.setFromEuler(new T.Euler(0, r0, 0)); m4.compose(p4.set(x, y * s0, z), q4, sc4.set(s0, s0, s0)); im.setMatrixAt(i, m4); });
       outside.add(im); return im;
     });
-    // darağacı
-    const gw = new T.Group(); gw.position.copy(VC); gw.scale.setScalar(1.15); outside.add(gw);
-    gw.add(box(4, .5, 3, MAT.wood, 0, .25, 0));
-    gw.add(box(.25, 4.4, .25, MAT.wood, -1.3, 2.7, 0)); gw.add(box(2.4, .25, .25, MAT.wood, -.2, 4.8, 0));
-    const brace = box(.18, 1.2, .18, MAT.wood, -.95, 4.2, 0); brace.rotation.z = -Math.PI / 4; gw.add(brace);
-    gw.add(mesh(new T.CylinderGeometry(.025, .025, 1.3, 5), M({ color: 0x8a6a40 }), .8, 4.1, 0));
-    gw.add(mesh(new T.TorusGeometry(.16, .03, 6, 14), M({ color: 0x8a6a40 }), .8, 3.35, 0));
+    // darağacı: yüksek platform, merdiven, tuzak kapağı, kol (dünya birimi = metre)
+    const gw = new T.Group(); gw.position.copy(VC); outside.add(gw);
+    const DK = 2.2; // platform yüksekliği
+    [[-.9, 0, 2.4, 3], [1.8, 0, .6, 3], [.9, -1, 1.2, 1], [.9, 1, 1.2, 1]].forEach(([x, z, w, d]) => gw.add(box(w, .15, d, MAT.wood, x, DK - .075, z)));
+    [[-2, -1.4], [2, -1.4], [-2, 1.4], [2, 1.4], [-.2, -1.4], [-.2, 1.4]].forEach(([x, z]) => gw.add(box(.22, DK, .22, MAT.wood, x, DK / 2, z)));
+    [-1.4, 1.4].forEach(z => { const b = box(.12, 2.9, .12, MAT.wood, 0, DK / 2, z); b.rotation.z = Math.atan2(4, DK); b.scale.y = 1.55; gw.add(b); });
+    for (let i = 0; i < 8; i++) gw.add(box(.32, .1, 1.3, MAT.wood, -2.25 - i * .28, DK - .275 * (i + 1) + .05, 0)); // merdiven
+    [-.65, .65].forEach(z => { const r = box(.08, .08, 2.9, MAT.wood, -3.2, DK * .55, z); r.rotation.y = Math.PI / 2; r.rotation.x = -Math.atan2(DK, 2.24); r.scale.z = 1; gw.add(r); });
+    gw.add(box(.28, 3.4, .28, MAT.wood, -1.6, DK + 1.7, 0)); // dikme
+    gw.add(box(3.1, .26, .26, MAT.wood, -.25, DK + 3.3, 0)); // kiriş
+    const brace = box(.16, 1.5, .16, MAT.wood, -1.12, DK + 2.75, 0); brace.rotation.z = -Math.PI / 4; gw.add(brace);
+    const ropeM = M({ color: 0x8a6a40 });
+    const rope = mesh(new T.CylinderGeometry(.025, .025, 1, 5), ropeM, .9, 0, 0); gw.add(rope);
+    const noose = mesh(new T.TorusGeometry(.15, .035, 6, 14), ropeM, .9, 0, 0); gw.add(noose);
+    const setRope = (bottom) => { const top = DK + 3.2; rope.scale.y = Math.max(.05, top - bottom); rope.position.y = (top + bottom) / 2; noose.position.y = bottom - .12; };
+    setRope(DK + 2.1);
+    const holeM = new T.MeshBasicMaterial({ color: 0x050302 });
+    const hole = mesh(new T.PlaneGeometry(1.2, 1), holeM, .9, DK - .16, 0, false, false); hole.rotation.x = -Math.PI / 2; gw.add(hole);
+    const trapL = new T.Group(); trapL.position.set(.3, DK, 0); trapL.add(box(.6, .08, 1, MAT.wood, .3, -.04, 0)); gw.add(trapL);
+    const trapR = new T.Group(); trapR.position.set(1.5, DK, 0); trapR.add(box(.6, .08, 1, MAT.wood, -.3, -.04, 0)); gw.add(trapR);
+    gw.add(box(.12, .9, .12, MAT.wood, -.6, DK + .45, 1.05)); // kol yuvası
+    const lever = new T.Group(); lever.position.set(-.6, DK + .85, 1.05); lever.add(box(.07, .8, .07, M({ color: 0x3a3a3a, metalness: .5 }), 0, .4, 0)); lever.rotation.x = -.5; gw.add(lever);
+    gw.userData = { DK, rope, noose, setRope, trapL, trapR, lever };
     gallows = gw;
     // meşaleler
     [[-3.2, 2.2], [3.2, -2.2]].forEach(([x, z]) => {
@@ -576,7 +592,8 @@
     asset(key).then(gl => {
       const m = gl.scene.clone(true);
       const b0 = new T.Box3().setFromObject(m), sz = b0.getSize(new T.Vector3());
-      const s = 5.6 / Math.max(sz.x, sz.z); m.scale.setScalar(s);
+      const FOOT = { b_House_1: 7.5, b_House_2: 7.8, b_House_3: 8.2, b_House_4: 8.6, b_Blacksmith: 9, b_Stable: 9.5, b_Mill: 7.5 };
+      const s = (FOOT[key] || 8) / Math.max(sz.x, sz.z); m.scale.setScalar(s);
       const b = new T.Box3().setFromObject(m), c = b.getCenter(new T.Vector3());
       m.position.set(-c.x, -b.min.y, -c.z);
       m.traverse(o => {
@@ -698,8 +715,9 @@
       keep.add(p.id);
       let o = houses.get(p.id);
       if (!o) { const g = makeHouse(p.name); g.userData.hid = p.id; outside.add(g); o = { g, id: p.id }; houses.set(p.id, o); g.traverse(c => { if (c.isMesh) c.userData.hid = p.id; }); }
-      const a = Math.PI / 2 + i * Math.PI * 2 / n, r = 17;
-      o.g.position.set(VC.x + Math.cos(a) * r, 0, VC.z + Math.sin(a) * r); o.g.lookAt(VC.x, 0, VC.z); o.g.updateMatrixWorld();
+      const hh = hashName(p.name), R0 = Math.max(19, n * 10.5 / (Math.PI * 2) + 4);
+      const a = Math.PI / 2 + i * Math.PI * 2 / n + ((hh % 7) - 3) * .012, r = R0 + ((hh >> 3) % 5) * .5;
+      o.g.position.set(VC.x + Math.cos(a) * r, 0, VC.z + Math.sin(a) * r); o.g.lookAt(VC.x, 0, VC.z); o.g.rotateY(((hh >> 6) % 7 - 3) * .03); o.g.updateMatrixWorld();
       const U = o.g.userData, dead = !p.alive;
       if (U.setLit) U.setLit(!dead); else { U.wins.forEach(w => { w.material = dead ? MAT.offWin : MAT.litWin; }); U.glow.visible = !dead; }
       U.grave.visible = dead;
@@ -721,9 +739,11 @@
     const name = (model.hanged || [])[0];
     if (name && (!hangedFig || hangedFig.userData.name !== name || hangedFig.userData.role !== (model.hangedRole || null))) {
       if (hangedFig) gallows.remove(hangedFig);
-      hangedFig = new T.Group(); const v = makeVillager(name, true, model.hangedRole || null); v.position.y = 1.72; v.userData.play('Idle', { speed: .08 }); hangedFig.add(v); hangedFig.position.set(.8, 0, 0);
+      hangedFig = new T.Group(); hangedFig.position.set(.9, gallows.userData.DK + 3.2, 0); const v = makeVillager(name, true, model.hangedRole || null); v.position.y = -3.4 - 1.5; v.userData.play('Idle', { speed: .08 }); hangedFig.add(v); hangedFig.userData.v = v; hangedFig.position.set(.8, 0, 0);
       hangedFig.userData.name = name; hangedFig.userData.role = model.hangedRole || null; gallows.add(hangedFig);
     } else if (!name && hangedFig) { gallows.remove(hangedFig); hangedFig = null; }
+    if (!cine) gallows.userData.setRope(hangedFig ? gallows.userData.DK - .05 : gallows.userData.DK + 2.1);
+    if (!cine && gallows.userData.trapL) { const o = hangedFig ? 1.5 : 0; gallows.userData.trapL.rotation.z = -o; gallows.userData.trapR.rotation.z = o; }
   }
   const FS = 1; // modeller gerçek insan boyunda
   function placeIdle(o) { const p = doorPoint(o, 1.3); o.fig.position.copy(p); o.fig.lookAt(VC.x, 0, VC.z); o.fig.scale.setScalar(FS * (1)); o.fig.userData.legs.forEach(l => { l.rotation.x = 0; }); }
@@ -886,6 +906,8 @@
     (cine.objs || []).forEach(o => outside.remove(o));
     (cine.candles || []).forEach(c => { const i = flames.indexOf(c); if (i >= 0) flames.splice(i, 1); });
     if (hangedFig) hangedFig.visible = true;
+    if (cine.cones) cine.cones.forEach(fl => { const i = fireCones.indexOf(fl); if (i >= 0) fireCones.splice(i, 1); });
+    if (cine.type === 'hang') { const U = gallows.userData; U.trapL.rotation.z = U.trapR.rotation.z = 0; U.lever.rotation.x = -.5; U.rope.position.x = U.noose.position.x = .9; }
     cine = null; cineCam.pos = null;
   }
   function startCine(o) {
@@ -893,10 +915,28 @@
     cine = Object.assign({ t: 0, objs: [] }, o);
     const add = (x) => { outside.add(x); cine.objs.push(x); return x; };
     if (o.type === 'hang') {
+      const U = gallows.userData, DK = U.DK, G0 = gallows.position;
       const f = add(makeVillager(o.name, true, o.role || null)); f.scale.setScalar(FS); cine.fig = f;
-      const plat = new T.Vector3(VC.x + .8 * 1.15, .58, VC.z);
-      cine.path = new T.CatmullRomCurve3([new T.Vector3(0, 0, -24), new T.Vector3(0, 0, -32), new T.Vector3(VC.x + 3, 0, VC.z + 5), new T.Vector3(VC.x + 1.2, .58, VC.z + 1.6), plat]);
-      f.position.copy(cine.path.getPointAt(0)); cine.dur = 10;
+      cine.path = new T.CatmullRomCurve3([new T.Vector3(VC.x - 9, 0, VC.z - 6), new T.Vector3(VC.x - 6.5, 0, VC.z - 2), new T.Vector3(VC.x - 5, 0, VC.z - .3), new T.Vector3(VC.x - 4.4, 0, VC.z), new T.Vector3(VC.x - 2.1, DK, VC.z), new T.Vector3(VC.x - .6, DK, VC.z), new T.Vector3(VC.x + .9, DK, VC.z)]);
+      f.position.copy(cine.path.getPointAt(0));
+      // cellat kolun başında
+      const ex = add(makeVillager('Cellat', true, 'cellat')); ex.scale.setScalar(FS); ex.position.set(G0.x - 1, DK, G0.z + 1.1); ex.lookAt(G0.x + 1, DK, G0.z + 1.1); cine.ex = ex;
+      // meşaleli kalabalık
+      cine.crowd = [];
+      for (let i = 0; i < 9; i++) {
+        const a = .35 + i / 8 * 2.4, r = 6 + (i % 3) * 1.1;
+        const v = add(makeVillager('köylü' + (i * 7 + 3), true, null)); v.scale.setScalar(FS);
+        v.position.set(G0.x + Math.cos(a) * r, 0, G0.z + Math.sin(a) * r); v.lookAt(G0.x + .9, 0, G0.z); cine.crowd.push(v);
+        if (i % 2 === 0) {
+          const t = new T.Group(); t.position.set(v.position.x + .35, 0, v.position.z); add(t);
+          t.add(mesh(new T.CylinderGeometry(.035, .045, 1.6, 6), MAT.wood, 0, .8, 0, false, false));
+          const fl = mesh(new T.ConeGeometry(.11, .34, 8), MAT.flame, 0, 1.72, 0, false, false); t.add(fl); fireCones.push(fl); (cine.cones = cine.cones || []).push(fl);
+          const gl = glowSprite('rgba(255,140,50,.65)', 1.8); gl.position.y = 1.72; t.add(gl);
+        }
+      }
+      cine.crowdLight = add(new T.PointLight(0xff8a3a, 2.2, 16, 1.4)); cine.crowdLight.position.set(G0.x, 2.2, G0.z + 6);
+      cine.rope = U.rope; cine.dur = 13;
+      U.trapL.rotation.z = 0; U.trapR.rotation.z = 0; U.lever.rotation.x = -.5; U.setRope(DK + 3.0);
     } else if (o.type === 'priest') {
       const h = houses.get(o.id);
       const f = add(makeVillager(o.name, true, 'rahip')); f.scale.setScalar(FS); cine.fig = f;
@@ -922,15 +962,44 @@
   }
   function updateCine(dt, t) {
     if (!cine) return;
-    const c = cine, f = c.fig; c.t += dt; const T0 = c.t;
+    const c = cine, f = c.fig; if (!c.hold) c.t += dt; const T0 = c.t;
     if (c.type === 'hang') {
-      if (hangedFig && !c.dropped) hangedFig.visible = false;
-      if (T0 > 2 && T0 < 5.6) { if (!c.w) { c.w = 1; f.userData.play('Walk'); } walkFig(f, (T0 - 2) / 3.6, c.path, t); }
-      if (T0 >= 5.6 && !c.faced) { c.faced = 1; f.userData.play('Idle'); f.lookAt(f.position.x + 4, f.position.y, f.position.z + 10); window.KHFX && KHFX.play('vote'); }
-      if (T0 >= 6.2 && T0 < 7.2) f.userData.head.rotation.x = .35 * clamp01((T0 - 6.2) * 2); // başını eğer
-      if (T0 >= 7.3 && !c.dropped) { c.dropped = 1; f.visible = false; chaos.shake = .3; chaos.flash = .6; window.KHFX && KHFX.play('rope'); if (hangedFig) hangedFig.visible = true; burst(new T.Vector3(VC.x + .9, 2.6, VC.z), ['💀', '🪶', '🕯️'], 10); }
-      if (T0 < 5.6) { const p = f.position; cineCam.pos = [p.x + 5, 5.5, p.z + 8]; cineCam.at = [p.x, 1.8, p.z]; }
-      else { cineCam.pos = [VC.x + 4.5, 2.8, VC.z + 7]; cineCam.at = [VC.x + .9, 2.4, VC.z]; }
+      const U = gallows.userData, DK = U.DK, G0 = gallows.position, HX = G0.x + .9; let NECK = c.neck || 1.5;
+      if (hangedFig) hangedFig.visible = false;
+      const cam = (p, a, cutNow) => { cineCam.pos = p; cineCam.at = a; if (cutNow) cineCam.cut = true; };
+      if (T0 < 2) { // açılış: kalabalık ve darağacı
+        if (!c.open) { c.open = 1; chaos.flash = .5; window.KHFX && KHFX.play('vote'); cam([G0.x + 8, 4, G0.z + 8], [G0.x, 2.5, G0.z], true); }
+        const a = T0 * .12; cam([G0.x + Math.cos(.8 + a) * 11, 4.5 + T0 * .6, G0.z + Math.sin(.8 + a) * 11], [G0.x, 3, G0.z]);
+      }
+      if (T0 >= 2 && T0 < 6.4) { // darağacına yürüyüş, merdivenden çıkış
+        if (!c.w) { c.w = 1; f.userData.play('Walk', { speed: .8 }); }
+        const k = (T0 - 2) / 4.4; walkFig(f, k, c.path, t);
+        const p = f.position; cam([G0.x - 2.5, 3.2 + p.y * .6, G0.z + 6.5], [p.x, p.y + 1.3, p.z], T0 < 2.05);
+      }
+      if (T0 >= 6.4 && !c.faced) { c.faced = 1; const bb = new T.Box3().setFromObject(f), hg = bb.max.y - bb.min.y; c.neck = NECK = hg > 1 ? hg * .84 : 1.5; f.userData.play('Idle'); f.position.set(HX, DK, G0.z); f.lookAt(HX, DK, G0.z + 10); f.userData.legs.forEach(l => { l.rotation.x = 0; }); }
+      if (T0 >= 6.4 && T0 < 7.2) U.setRope(DK + 3.0 - (3.0 - NECK - .15) * clamp01((T0 - 6.4) / .8)); // ilmik boynuna iner
+      if (T0 >= 6.4 && T0 < 8.2) { // yakın plan: yüz
+        const k = clamp01((T0 - 6.4) / 1.8); cam([HX + .4, DK + 1.6, G0.z + 3.2 - k * 1.1], [HX, DK + 1.45, G0.z], T0 < 6.45);
+        if (T0 > 7.2) f.userData.head.rotation.x = .35 * clamp01((T0 - 7.2) * 2);
+      }
+      if (T0 >= 8.2 && T0 < 8.9) { // cellat kolu çeker
+        if (!c.lv) { c.lv = 1; cam([G0.x - 2.8, DK + 1.7, G0.z + 3.4], [G0.x - .4, DK + 1, G0.z + .8], true); c.ex.lookAt(G0.x - .6, DK, G0.z + 1.05); }
+        U.lever.rotation.x = -.5 + 1.2 * clamp01((T0 - 8.45) / .25);
+      }
+      if (T0 >= 8.9 && !c.dropped) { c.dropped = 1; c.dropT = T0; chaos.shake = .38; chaos.flash = .45; window.KHFX && KHFX.play('rope'); burst(new T.Vector3(HX, DK + 3.3, G0.z), ['🪶', '🪶', '🦇'], 10); c.crowd.forEach((v, i) => { if (i % 3 === 0) v.userData.play('Victory'); }); }
+      if (c.dropped) {
+        const k = T0 - c.dropT;
+        const open = clamp01(k / .18); U.trapL.rotation.z = -1.5 * open; U.trapR.rotation.z = 1.5 * open;
+        const fall = Math.min(1, (k / .3) ** 2) * (NECK + .2), bounce = k > .3 ? Math.sin((k - .3) * 18) * .14 * Math.exp(-(k - .3) * 5) : 0;
+        f.position.set(HX + Math.sin(k * 2.1) * .25 * Math.exp(-k * .35) * (k > .3 ? 1 : 0), DK - fall + bounce, G0.z);
+        f.rotation.z = Math.sin(k * 2.1) * .12 * Math.exp(-k * .35);
+        U.setRope(f.position.y + NECK + .15);
+        U.rope.position.x = .9 + (f.position.x - HX) * .5; U.noose.position.x = .9 + (f.position.x - HX);
+        if (k < 1.6) cam([HX + 3, DK - .9, G0.z - 6], [HX, DK + .3, G0.z], k < .02); // alttan geniş plan
+        else { const a = (k - 1.6) * .08; cam([HX + Math.sin(a + 2.6) * 9, DK + .5 + (k - 1.6) * .3, G0.z + Math.cos(a + 2.6) * 9], [HX, DK + .4, G0.z]); }
+      }
+      (c.cones || []).forEach(() => {});
+      if (c.crowdLight) c.crowdLight.intensity = 2 + Math.sin(t * 13) * .25 + Math.sin(t * 7.3) * .2;
     } else if (c.type === 'priest') {
       if (T0 > 2 && T0 < 5.2) { if (!c.w) { c.w = 1; f.userData.play('Walk'); } walkFig(f, (T0 - 2) / 3.2, c.path, t); }
       if (T0 >= 5.2 && !c.knelt) { c.knelt = 1; f.userData.play('Spell1'); f.lookAt(c.spot.x, 0, c.spot.z + 10); c.base = f.quaternion.clone(); c.candles.forEach(x => { x.visible = true; }); window.KHFX && KHFX.play('priest'); burst(c.spot.clone(), ['✨'], 8); }
@@ -945,7 +1014,7 @@
       if (T0 < 5.2) { const p = f.position; cineCam.pos = [p.x + 6, 6, p.z + 8]; cineCam.at = [p.x, 1.6, p.z]; }
       else { const a = (T0 - 5.2) * .12; cineCam.pos = [c.spot.x + Math.sin(a) * 9, 4.5, c.spot.z + Math.cos(a) * 9]; cineCam.at = [c.spot.x, 1.2, c.spot.z]; }
     }
-    if (c.t > c.dur) endCine();
+    if (c.t > c.dur && !c.hold) endCine();
   }
 
   // ---------- kamera planları ----------
@@ -1042,6 +1111,8 @@
       camPos.set(s.pos[0], s.pos[1] + (sp === 'out' ? 10 : 1.2), s.pos[2] + (sp === 'out' ? 8 : 1.5)); camAt.set(s.at[0], s.at[1], s.at[2]);
     }
     camPos.lerp(tmp.set(s.pos[0], s.pos[1], s.pos[2]), k * .9); camAt.lerp(tmp.set(s.at[0], s.at[1], s.at[2]), k);
+    if (cineCam.cut && sp === 'out' && model.shot === 'cine') { cineCam.cut = false; camPos.set(s.pos[0], s.pos[1], s.pos[2]); camAt.set(s.at[0], s.at[1], s.at[2]); }
+    if (sp === 'out' && model.shot === 'cine' && cine) { camPos.lerp(tmp.set(s.pos[0], s.pos[1], s.pos[2]), Math.min(1, dt * 6)); camAt.lerp(tmp.set(s.at[0], s.at[1], s.at[2]), Math.min(1, dt * 7)); }
     camera.position.copy(camPos); camera.lookAt(camAt);
     // sarsıntı (ölüm efektleri, şimşek, oylamada kalp atışı)
     if (chaos.shake > .001) { camera.position.x += rnd(-1, 1) * chaos.shake; camera.position.y += rnd(-1, 1) * chaos.shake; chaos.shake *= Math.pow(.03, dt); }
@@ -1118,6 +1189,7 @@
     }
     for (const o of houses.values()) { const R = o.g.userData.ring; if (R.visible) { R.rotation.z = t * .6; R.material.opacity = (o.p.sel || o.p.mark ? .7 : .35) + Math.sin(t * 5) * .25; } }
     if (hangedFig) hangedFig.rotation.z = Math.sin(t * 1.3) * .07;
+    if (hangedFig && !hangedFig.userData.fit) { const v = hangedFig.userData.v, bb = new T.Box3().setFromObject(v), hg = bb.max.y - bb.min.y; if (hg > 1) { hangedFig.userData.fit = 1; v.position.y = -3.4 - hg * .84; } }
 
     // rol kartı: masada ters; açılınca kameraya doğru kalkar ve döner
     if (model.card && sp === 'in') {
@@ -1168,6 +1240,7 @@
     syncPeople(); syncHouses();
     if (m.card) { drawCard(m.card); cardOpen = !!m.card.open; } else cardOpen = false;
   };
+  API.cineDebug = { seek(t) { if (cine) cine.t = t; }, hold(b) { if (cine) cine.hold = b; }, info() { return cine && { t: cine.t, y: cine.fig.position.y, neck: cine.neck, dropped: cine.dropped, dropT: cine.dropT, kids: cine.fig.children.length } ; } };
   API.setQuality = function (q) { Q = q; autoDone = true; applyQuality(); };
   API.setLite = function (v) { API.setQuality(v ? 'low' : 'high'); };
   API.act = function (o) { try { return act(o) || 0; } catch (e) { console.warn(e); return 0; } };

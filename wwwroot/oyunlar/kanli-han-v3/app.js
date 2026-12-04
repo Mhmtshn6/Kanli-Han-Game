@@ -195,7 +195,7 @@ function onState(s) {
       const lyn = was === 'vote' && (s.phase === 'night' || s.phase === 'over') ? s.players.filter(p => justDied.has(p.id)).map(p => p.name) : [];
       if (lyn.length) {
         const hp = s.players.find(p => p.name === lyn[0]);
-        playCine({ key: 'hang' + s.round, type: 'hang', name: lyn[0], role: hp && hp.role ? (hp.role === 'sinsi' ? 'vampir' : hp.role) : null, ms: 10000 });
+        playCine({ key: 'hang' + s.round, type: 'hang', name: lyn[0], role: hp && hp.role ? (hp.role === 'sinsi' ? 'vampir' : hp.role) : null, ms: 13000 });
       }
       const pr = (s.phase === 'day' || s.phase === 'over') && !s.tieIds && was === 'night' && (s.announce || []).some(l => l.includes('Rahip') && l.includes('vicdan azabıyla')) && s.players.find(p => justDied.has(p.id) && p.role === 'rahip');
       if (pr) playCine({ key: 'priest' + s.round, type: 'priest', id: pr.id, name: pr.name, ms: 13500 });
