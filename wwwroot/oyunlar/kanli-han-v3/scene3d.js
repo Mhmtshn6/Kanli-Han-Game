@@ -827,55 +827,73 @@
     const A = ACT[o.role] || { fx: ['✨'], col: 0xffffff };
     const targets = (o.targets || []).map(id => houses.get(id)).filter(Boolean);
     if (A.square) targets.length = 0;
-    const fig = me.fig, steps = [];
+    const fig = me.fig, steps = [], legs = fig.userData.legs, WS = 3.6; // yürüme hızı (m/sn), Walk animasyonuyla uyumlu
+    const play = (n, opt) => { fig.userData.play && fig.userData.play(n, opt); };
+    const still = () => { legs.forEach(l => { l.rotation.x = 0; }); fig.userData.body.position.y = 0; fig.userData.body.rotation.set(0, 0, 0); };
     let pos = doorPoint(me, 1.3);
-    const legs = fig.userData.legs;
+    // düz çizgide yürü (kapı önü ↔ içerisi gibi kısa mesafeler)
+    const stroll = (from, to, extra = {}) => {
+      const a = from.clone(), b = to.clone(), dur = Math.max(.35, a.distanceTo(b) / WS);
+      steps.push({ dur, start: () => { fig.visible = true; play('Walk', { speed: 1.1 }); extra.start && extra.start(); }, run: (k, t) => {
+        fig.position.lerpVectors(a, b, k); if (a.distanceTo(b) > .01) fig.lookAt(b.x, 0, b.z);
+        legs.forEach((l, i) => { l.rotation.x = Math.sin(t * 9 + i * Math.PI) * .6; }); extra.run && extra.run(k);
+      } });
+      steps.push({ dur: .01, run: () => { still(); play('Idle'); extra.end && extra.end(); } });
+      pos = b.clone();
+    };
+    // meydanın çevresinden dolaşarak yürü (uzun mesafe)
     const walk = (to) => {
-      const c = curveBetween(pos.clone(), to.clone()); const from = pos.clone(); pos = to.clone();
+      const c = curveBetween(pos.clone(), to.clone()); pos = to.clone();
       if (!c) return;
-      const dur = c.getLength() / 6;
-      steps.push({ dur, start: () => fig.userData.play && fig.userData.play('Walk'), run: (k, t) => { const p = c.getPointAt(Math.min(1, k)); fig.position.copy(p); const nx = c.getPointAt(Math.min(1, k + .02)); if (nx.distanceTo(p) > .001) fig.lookAt(nx.x, 0, nx.z); legs.forEach((l, i) => { l.rotation.x = Math.sin(t * 11 + i * Math.PI) * .7; }); } });
-      steps.push({ dur: .01, run: () => { legs.forEach(l => { l.rotation.x = 0; }); fig.userData.body.position.y = 0; fig.userData.play && fig.userData.play('Idle'); } });
+      steps.push({ dur: c.getLength() / WS, start: () => play('Walk', { speed: 1.1 }), run: (k, t) => { const p = c.getPointAt(Math.min(1, k)); fig.position.copy(p); const nx = c.getPointAt(Math.min(1, k + .02)); if (nx.distanceTo(p) > .001) fig.lookAt(nx.x, 0, nx.z); legs.forEach((l, i) => { l.rotation.x = Math.sin(t * 9 + i * Math.PI) * .6; }); } });
+      steps.push({ dur: .01, run: () => { still(); play('Idle'); } });
     };
     const door = (h, open) => { h.g.userData.doorGoal = open ? 1 : 0; };
-    const doAct = (h, spot) => {
-      const here = (spot || pos).clone(); // adımlar sonradan çalışır: konumu şimdi sabitle
-      steps.push({ dur: 1.4, start: () => { if (h) fig.lookAt(h.g.position.x, 0, h.g.position.z); }, run: (k, t) => {
-        const beast = fig.userData.key === 'werewolf'; // kurt adam kapıyı çalmaz: pençeyle saldırır
-        fig.userData.body.rotation.x = !beast && k < .3 ? Math.sin(k * 40) * .08 : 0; // kapıyı çalma
-        if (beast && !steps.cur.swung) { steps.cur.swung = true; fig.userData.play('Attack', { once: true, speed: 1.8, restart: true }); }
-        if (!steps.cur.fired && k > .22) {
-          steps.cur.fired = true;
-          const at = here;
-          burst(at, A.fx, 14); if (h || A.grave) leaveMark(o.role, h || null, at); actLight.color.set(A.col); actLight.position.set(at.x, 2.2, at.z); actLight.intensity = 6;
-          chaos.shake = Math.max(chaos.shake, .05);
-          if (h && A.slam) { h.g.userData.door = .8; door(h, false); }
-          window.KHFX && KHFX.play(o.role === 'vampir' || o.role === 'sinsi' ? 'claw' : o.role === 'kasap' ? 'stab' : o.role === 'hekim' ? 'healed' : o.role === 'gardiyan' ? 'jail' : 'pick');
-        }
-      } });
+    const effect = (h, at) => { // rolün etkisi: iz bırakır, ses çalar, evin içinde kısa bir ışık yanar
+      if (h || A.grave) leaveMark(o.role, h || null, at);
+      actLight.color.set(A.col); actLight.position.set(at.x, 1.6, at.z); actLight.intensity = 2.5;
+      window.KHFX && KHFX.play(o.role === 'vampir' || o.role === 'sinsi' ? 'claw' : o.role === 'kasap' ? 'stab' : o.role === 'hekim' ? 'healed' : o.role === 'gardiyan' ? 'jail' : 'pick');
+    };
+    // kapıdan içeri gir, işini yap, çık
+    const visit = (h) => {
+      const outP = doorPoint(h, 1.1), inP = doorPoint(h, -.8);
+      if (pos.distanceTo(outP) > .05) stroll(pos, outP);
+      steps.push({ dur: .5, start: () => { fig.lookAt(inP.x, 0, inP.z); door(h, true); }, run: () => {} });
+      stroll(outP, inP, { run: (k) => { if (k > .8) fig.visible = false; } });
+      steps.push({ dur: 1.4, start: () => { fig.visible = false; door(h, false); }, run: (k) => { if (!steps.cur.fired && k > .35) { steps.cur.fired = true; effect(h, doorPoint(h, -.5)); } } });
+      steps.push({ dur: .45, start: () => door(h, true), run: () => {} });
+      stroll(inP, outP, { start: () => { fig.visible = true; }, end: () => door(h, false) });
+    };
+    // dışarıda dur ve bak (bekçi, gardiyan, mezarcı, tellal)
+    const watch = (h, spot, faceTo) => {
+      if (pos.distanceTo(spot) > .05) walk(spot);
+      steps.push({ dur: 1.4, start: () => { still(); play('Idle'); if (faceTo) fig.lookAt(faceTo.x, 0, faceTo.z); }, run: (k) => { if (!steps.cur.fired && k > .3) { steps.cur.fired = true; effect(h, spot); } } });
     };
     // 0) rol sırası gelene kadar evde bekle
     if (o.delay) steps.push({ dur: o.delay, start: () => { fig.visible = false; }, run: () => {} });
-    // 1) evden çık
-    steps.push({ dur: .8, start: () => { fig.visible = true; door(me, true); fig.userData.play && fig.userData.play('Walk'); }, run: (k) => { fig.position.lerpVectors(doorPoint(me, .1), doorPoint(me, 1.3), k); fig.scale.setScalar(FS * (.4 + k * .6)); fig.lookAt(VC.x, 0, VC.z); } });
-    steps.push({ dur: .01, run: () => door(me, false) });
+    // 1) evden çık: kapı açılır, içeriden kapı önüne yürür, kapı kapanır
+    const homeIn = doorPoint(me, -.8), homeOut = doorPoint(me, 1.3);
+    steps.push({ dur: .45, start: () => { fig.visible = false; door(me, true); }, run: () => {} });
+    pos = homeIn; stroll(homeIn, homeOut, { run: (k) => { fig.visible = k > .15; }, end: () => door(me, false) });
     // 2) hedeflere git
-    if (A.square) { const sq = VC.clone().add(new T.Vector3(0, 0, 4)); walk(sq); steps.push({ dur: .2, run: () => fig.lookAt(VC.x, 0, VC.z) }); doAct(null, sq); }
+    if (A.square) { const sq = VC.clone().add(new T.Vector3(0, 0, 4)); watch(null, sq, VC); }
     else targets.forEach(h => {
-      if (h === me) { doAct(me); return; }
-      const spot = A.grave ? doorPoint(h, 2.3) : A.behind ? doorPoint(h, -(h.g.userData.d + 1.6)) : A.side ? new T.Vector3(h.g.userData.d / 2 + 1.3, 0, 0).applyMatrix4(h.g.matrixWorld) : doorPoint(h, 1.1);
-      walk(spot); doAct(A.grave ? null : h, spot);
+      if (A.grave) { const sp = doorPoint(h, 2.3); watch(null, sp, doorPoint(h, 2.3 + 1.6)); return; }
+      if (A.behind) { const sp = doorPoint(h, -(h.g.userData.d + 1.6)); watch(h, sp, h.g.position); return; }
+      if (A.stay) { const sp = doorPoint(h, 1.6); watch(h, sp, h.g.position); return; }
+      if (h !== me) walk(doorPoint(h, 1.1));
+      visit(h);
     });
-    const actEnd = steps.reduce((a, x) => a + x.dur, 0); // hamle (kapıdaki efekt) bu sürede biter
-    if (A.stay && !A.behind && targets.length) { const h = targets[targets.length - 1]; steps.push({ dur: .5, run: () => { const hp = h.g.position; fig.lookAt(fig.position.x * 2 - hp.x, 0, fig.position.z * 2 - hp.z); } }); }
-    // 3) geri dön (bekçi ve gardiyan kapıda nöbette kalır)
-    if (!A.stay || !targets.length) {
-      walk(doorPoint(me, 1.3));
-      steps.push({ dur: .7, start: () => door(me, true), run: (k) => { fig.position.lerpVectors(doorPoint(me, 1.3), doorPoint(me, .1), k); fig.scale.setScalar(FS * (1 - k * .6)); } });
-      steps.push({ dur: .5, start: () => door(me, false), run: () => {} });
+    const actEnd = steps.reduce((a, x) => a + x.dur, 0);
+    // nöbetçi (bekçi, gardiyan) sabaha kadar orada kalır; diğerleri eve döner
+    if (A.stay && targets.length) { const h = targets[targets.length - 1]; steps.push({ dur: .5, run: () => { const hp = h.g.position; if (!A.behind) fig.lookAt(fig.position.x * 2 - hp.x, 0, fig.position.z * 2 - hp.z); } }); }
+    else {
+      walk(homeOut);
+      steps.push({ dur: .45, start: () => { fig.lookAt(homeIn.x, 0, homeIn.z); door(me, true); }, run: () => {} });
+      stroll(homeOut, homeIn, { run: (k) => { if (k > .85) fig.visible = false; }, end: () => door(me, false) });
     }
     const wk = { me, steps, i: -1, t: 0, follow: !!o.follow, stay: !!A.stay && targets.length > 0 };
-    steps.cur = null; me.walking = true; fig.visible = !o.delay; walkers.push(wk);
+    steps.cur = null; me.walking = true; fig.visible = false; fig.scale.setScalar(FS); walkers.push(wk);
     return actEnd;
   }
 
