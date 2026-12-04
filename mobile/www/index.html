@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0b0710">
 <meta name="description" content="Kanlı Han: arkadaşlarınla yüz yüze oynanan 3D kurt adam oyunu.">
 <title>Kanlı Han</title>
-<link rel="stylesheet" href="style.css?v=16">
+<link rel="stylesheet" href="style.css?v=17">
 </head>
 <body data-phase="home">
 <div id="stage" aria-hidden="true"></div>
@@ -14,7 +14,7 @@
 <div id="curtain" aria-hidden="true"></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <script>window.KH_SERVER='https://msahinweb.store'</script>
-<script src="i18n.js?v=16"></script>
+<script src="i18n.js?v=17"></script>
 <script src="signalr.min.js"></script>
 <script src="socket-shim.js"></script>
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
@@ -24,7 +24,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.min.js';
 import * as SkeletonUtils from './vendor/SkeletonUtils.min.js';
 window.THREE = THREE; window.GLTFLoader = GLTFLoader; window.SkeletonUtils = SkeletonUtils;
-for (const src of ['scene3d.js', 'fx.js', 'app.js']) await new Promise(res => { const e = document.createElement('script'); e.src = src + "?v=16"; e.onload = e.onerror = res; document.body.appendChild(e); });
+for (const src of ['scene3d.js', 'fx.js', 'app.js']) await new Promise(res => { const e = document.createElement('script'); e.src = src + "?v=17"; e.onload = e.onerror = res; document.body.appendChild(e); });
 </script>
 </body>
 </html>

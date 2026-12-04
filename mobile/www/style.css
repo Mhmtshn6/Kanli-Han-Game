@@ -423,3 +423,9 @@ body.q-low .btn.glow::after, body.q-low .tm.low span { animation: none; }
   .tut-tip { right: auto; max-width: 46vw; }
   .qfeed { max-width: 40vw; }
 }
+
+/* gece olay listesi: solda, sade */
+.nlog { position: fixed; left: max(10px, env(safe-area-inset-left)); top: 42%; transform: translateY(-50%); z-index: 15; max-width: min(56vw, 240px); background: rgba(12, 8, 14, .78); border: 1px solid rgba(160, 170, 255, .25); border-radius: 12px; padding: 7px 10px; font-size: .76rem; color: #e8e4f4; pointer-events: none; display: flex; flex-direction: column; gap: 3px; }
+.nlog-h { font-size: .72rem; color: #a9b4ff; letter-spacing: .03em; }
+.nlog-r i { color: #8a8aa8; font-style: normal; }
+body.cine-on .nlog { display: none; }

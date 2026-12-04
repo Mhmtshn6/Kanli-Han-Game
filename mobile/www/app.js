@@ -154,8 +154,17 @@ let holdUntil = 0, held = null, heldT = null;
 
 // gece sırası: önce gözlemciler, sonra katiller, en son koruyucular
 const NIGHT_TIER = (r) => ['vampir', 'sinsi', 'kasap', 'cadi', 'vebali', 'rahip', 'cellat'].includes(r) ? 1 : ['hekim', 'demirci', 'avukat'].includes(r) ? 2 : 0;
-let nightActs = new Map();
+let nightActs = new Map(), nightLog = [];
+function logNight(acts) {
+  const nm = (id) => (S.players.find(p => p.id === id) || {}).name;
+  nightLog = acts.map(x => ({ e: (ROLES[x.role] || ['•'])[0], me: x.id === S.you.id, by: nm(x.id) || '?', to: (x.targets || []).map(nm).filter(Boolean).join(', ') }));
+}
+function nightLogHtml() {
+  if (!nightLog.length || !S || !['night', 'day'].includes(S.phase)) return '';
+  return `<aside class="nlog"><b class="nlog-h">🌙 Bu gece</b>${nightLog.map(l => `<div class="nlog-r"><span>${l.e}</span> ${l.me ? '<b>Sen</b>' : `<b>${esc(l.by)}</b>`} <i>→</i> ${l.to ? esc(l.to) : '<span>meydan</span>'}</div>`).join('')}</aside>`;
+}
 function playNightActs() {
+  if (nightActs.size && S) { logNight([...nightActs.values()]); setTimeout(renderUI, 0); }
   if (!has3D || !nightActs.size) { nightActs = new Map(); return 0; }
   let end = 0;
   for (const a of nightActs.values()) { const delay = NIGHT_TIER(a.role) * 4; const d = Scene3D.act(Object.assign({ delay }, a)); if (d) end = Math.max(end, d); }
@@ -163,7 +172,8 @@ function playNightActs() {
   return end;
 }
 socket.on('state', (s) => {
-  if (S && S.phase === 'night' && s.phase !== 'night' && nightActs.size) { const e = playNightActs(); if (e) holdUntil = Date.now() + Math.min(16, e + .8) * 1000; }
+  if (S && S.phase !== 'night' && s.phase === 'night') nightLog = [];
+  if (S && S.phase === 'night' && s.phase !== 'night' && nightActs.size) { const e = playNightActs(); if (e) holdUntil = Date.now() + Math.min(24, e + .8) * 1000; }
   if (S && S.phase === 'night' && s.phase !== 'night' && Date.now() < holdUntil) {
     held = s; clearTimeout(heldT);
     heldT = setTimeout(() => { const h = held; held = null; holdUntil = 0; if (h) onState(h); }, holdUntil - Date.now());
@@ -560,6 +570,7 @@ function renderUI() {
   if (cineNow) { $app.innerHTML = topBar(S.phase === 'night' ? `🌙 Gece ${S.round}` : `☀️ Gün ${S.round}`, cineNow.type === 'hang' ? 'İnfaz' : 'Şafak') + `<div class="mid">${cineCaption()}</div>`; bindCommon(); return; }
   renderGame();
   if (S.phase !== 'lobby') { $app.insertAdjacentHTML('beforeend', notesPanel()); bindNotes(); }
+  $app.insertAdjacentHTML('beforeend', nightLogHtml());
   if ((S.phase === 'day' || S.phase === 'vote') && !S.tutorial) $app.insertAdjacentHTML('beforeend', quickUI());
   if (S.ghost) { const typing = document.activeElement && document.activeElement.id === 'ghostIn' ? document.activeElement.value : null; $app.insertAdjacentHTML('beforeend', ghostPanel()); bindGhost(); if (typing !== null) { const i = document.getElementById('ghostIn'); if (i) { i.value = typing; i.focus(); } } }
 }

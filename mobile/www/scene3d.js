@@ -1149,7 +1149,7 @@
     const s = (SHOTS[model.shot] || SHOTS.home)(t);
     // gece kendi karakterin yürürken kamera onu takip eder
     const ff = sp === 'out' && model.shot === 'night' ? followTarget() : null;
-    if (ff) { const a = t * .035, f = ff.position; s.pos = [f.x + Math.sin(a) * 9, 8, f.z + Math.cos(a) * 9]; s.at = [f.x, 1.3, f.z]; }
+    if (ff) { const f = ff.position; let dx = VC.x - f.x, dz = VC.z - f.z; const L = Math.hypot(dx, dz); if (L < 2) { dx = 0; dz = 1; } else { dx /= L; dz /= L; } s.pos = [f.x + dx * 5.2 - dz * 1.6, 3.4, f.z + dz * 5.2 + dx * 1.6]; s.at = [f.x, 1.2, f.z]; }
     if (sp === 'out' && model.shot === 'cine' && cineCam.pos) { s.pos = cineCam.pos.slice(); s.at = cineCam.at.slice(); }
     // dikey telefon ekranında masanın tamamı görünsün diye kamera geri çekilir
     const zf = sp === 'in' ? Math.min(1.6, Math.max(1, .62 / camera.aspect)) : (camera.aspect < .75 ? 1.5 : 1);
