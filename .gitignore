@@ -1,3 +1,10 @@
 bin/
 obj/
 .claude/
+
+# Kusluk hatim halkasi verisi (sunucuda olusur)
+App_Data/
+
+# Sunucudaki gizli ayarlar (gorus e-postasi SMTP sifresi) asla repoya girmesin
+appsettings.Production.json
+appsettings.*.local.json
