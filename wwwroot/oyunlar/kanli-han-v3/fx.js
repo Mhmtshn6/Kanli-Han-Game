@@ -571,7 +571,7 @@
     queue.push(...(acting ? fresh : fresh.sort((a, b) => rank(a) - rank(b))));
     let wait = 900;
     if (acting) { // saldırı sahnesi, karakter hamleleri başladıktan biraz sonra başlasın
-      const slotMs = (s.night.slotSec || 17) * 1000, start = (s.timerEnd || Date.now()) - slotMs * (s.night.slots || 1);
+      const slotMs = (s.night.slotSec || 20) * 1000, start = (s.timerEnd || Date.now()) - slotMs * (s.night.slots || 1);
       wait = Math.max(900, start + 3500 - Date.now());
     }
     clearTimeout(timer); timer = setTimeout(next, wait);

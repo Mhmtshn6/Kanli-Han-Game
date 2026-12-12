@@ -315,7 +315,7 @@ public class KanliHanService
     // (saldıranlar, gözlemciler, koruyucular); kimin ne yaptığı süreden anlaşılmasın diye süre hep aynıdır.
     // Sunucu herkesin seçimini bildiği için kimseyi beklemez: istemciler kendi dilimlerini bu saate göre oynar.
     const int IntroSec = 9, ActSlots = 1;
-    static int SlotSec(Room r) => r.Tutorial ? 14 : 17;
+    static int SlotSec(Room r) => r.Tutorial ? 14 : 20;
     void BeginActing(Room room)
     {
         if (room.Phase != "night" || room.Night == null || room.Night.Acting) return;
