@@ -492,6 +492,26 @@ function pick(id) {
 }
 
 // ---------- çizim ----------
+// ---------- rol tanıtımı: sayfa sayfa slayt (ana ekrandan) ----------
+let roleSlide = 0;
+const roleOrder = () => { const ks = Object.keys(ROLES); return [1, 2, 3].flatMap(l => ks.filter(k => (LEVEL[k] || 3) === l)); };
+function roleSlideHtml() {
+  const ks = roleOrder(), k = ks[roleSlide], r = ROLES[k], lv = LEVEL[k] || 3;
+  const lab = lv === 1 ? '🌱 Kolay' : lv === 2 ? '⚔️ Orta' : '🎭 Gelişmiş';
+  return `<div class="rs"><small><span>${roleSlide + 1}/${ks.length}</span> · <span>${lab}</span></small><div class="re">${r[0]}</div><h3>${r[1]}</h3><p>${esc(r[2])}</p>
+    <div class="dots-row">${ks.map((_, i) => `<i class="${i === roleSlide ? 'on' : ''}"></i>`).join('')}</div>
+    <div class="rs-nav"><button class="btn ghost" id="rsPrev">◀ Önceki</button><button class="btn primary" id="rsNext">Sonraki ▶</button></div>
+    <button class="btn ghost" data-close>Kapat</button></div>`;
+}
+function openRoleSlides() {
+  roleSlide = 0; openSheet(roleSlideHtml(), 'rslide');
+  const n = roleOrder().length, go = (d) => { roleSlide = (roleSlide + d + n) % n; sfx('tap'); const c = document.querySelector('#sheet .sheet-c'); if (c) { c.innerHTML = roleSlideHtml(); bind(); } };
+  const bind = () => { const a = document.getElementById('rsPrev'), b = document.getElementById('rsNext'); if (a) a.onclick = () => go(-1); if (b) b.onclick = () => go(1); };
+  bind();
+  const sh = document.getElementById('sheet'); let x0 = null;
+  sh.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+  sh.addEventListener('touchend', (e) => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1); }, { passive: true });
+}
 let tutSlide = -1;
 function tutDone() { store.set('kh_tut', '1'); tutSlide = -1; const b = document.getElementById('tutb'); if (b) b.remove(); socket.emit('leave'); }
 function tutorialUI() {
@@ -599,7 +619,7 @@ function renderHome() {
           <button class="btn primary big" id="create">🕯️ Yeni oda kur</button>
           <div class="code-row"><input id="code" class="code-in" placeholder="KOD" maxlength="4" autocapitalize="characters" autocomplete="off"><button class="btn ghost" id="join">Katıl</button></div>`}
       </div>
-      <div class="home-foot"><button class="chip-btn" id="tut">🎓 Öğretici</button><button class="chip-btn" id="howto">📖 Nasıl oynanır?</button><button class="chip-btn" id="snd">${muteLabel()}</button><button class="chip-btn" id="lite">${liteLabel()}</button></div>
+      <div class="home-foot"><button class="chip-btn" id="tut">🎓 Öğretici</button><button class="chip-btn" id="rolesBtn">🎭 Roller</button><button class="chip-btn" id="howto">📖 Nasıl oynanır?</button><button class="chip-btn" id="snd">${muteLabel()}</button><button class="chip-btn" id="lite">${liteLabel()}</button></div>
     </section>`;
   const name = () => { const n = document.getElementById('name').value.trim(); store.set('kh_name', n); return n; };
   const c = document.getElementById('create');
@@ -617,6 +637,7 @@ function renderHome() {
   const other = document.getElementById('other');
   if (other) other.onclick = () => { urlCode = ''; history.replaceState(null, '', location.pathname); $app.innerHTML = ''; renderHome(); };
   document.getElementById('howto').onclick = () => openSheet(rulesHtml(), 'rules');
+  document.getElementById('rolesBtn').onclick = () => { sfx('tap'); openRoleSlides(); };
   bindToggles();
 }
 function nudge(id, msg) {
