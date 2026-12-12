@@ -654,7 +654,7 @@ function topBar(title, sub) {
     ${timer ? `<div class="tm ${S.paused ? 'paused' : ''}" id="timer"><svg viewBox="0 0 36 36"><circle class="tr-bg" cx="18" cy="18" r="${R}"/><circle class="tr" id="tring" cx="18" cy="18" r="${R}" stroke-dasharray="${C.toFixed(1)}"/></svg><span id="ttext">${S.paused ? '⏸' : fmt(S.timerEnd - Date.now())}</span></div>` : ''}
     ${(S.you.seerResults || []).length ? `<button class="tb" id="notes" aria-label="Defter">📓<i>${S.you.seerResults.length}</i></button>` : ''}
     <button class="tb" id="menu" aria-label="Menü">☰</button>
-  </header>${hostRow()}`;
+  </header>`;
 }
 function hostRow() {
   if (!S.you.isHost || !['night', 'day', 'vote'].includes(S.phase)) return '';
@@ -674,7 +674,7 @@ function renderLobby() {
       <div class="row"><button class="chip" id="copy">🔗 Linki kopyala</button>${navigator.share ? '<button class="chip" id="share">📤 Paylaş</button>' : ''}<button class="chip" id="settings">${host ? '⚙️ Ayarlar' : '📋 Ayarlar'}</button></div>
     </section>
     <footer class="bottom">
-      ${host ? `${warn ? `<div class="warn">⚠️ ${esc(warn)}</div>` : need ? `<div class="hint">${need} kişi daha lazım (en az ${S.minPlayers})</div>` : `<div class="hint">${settingsSummary()}</div>${recHtml()}`}
+      ${host ? `${warn ? `<div class="warn">⚠️ ${esc(warn)}</div>` : need ? `<div class="hint">${need} kişi daha lazım (en az ${S.minPlayers})</div>` : `<div class="hint">${settingsSummary()}</div>`}
         <div class="row" style="display:flex;gap:8px;margin-bottom:8px"><button class="btn ghost" id="addBot" style="flex:1">🤖 Bot ekle</button>${S.players.some(p => p.bot) ? '<button class="btn ghost" id="rmBots">🗑️ Botları çıkar</button>' : ''}</div>
         <button class="btn primary big ${can ? 'glow' : ''}" id="start" ${can ? '' : 'disabled'}>⚔️ Oyunu başlat</button>`
       : `<div class="hint">${settingsSummary()}</div><div class="waiting">Kurucunun başlatması bekleniyor<span class="dots"><i>.</i><i>.</i><i>.</i></span></div>`}
@@ -712,7 +712,7 @@ function settingsHtml() {
   const total = CUSTOM_ORDER.reduce((a, r) => a + (st.custom[r] || 0), 0);
   let roles;
   if (host) {
-    roles = `<div class="seg">${MODES.map(m => `<button class="${st.roleMode === m[0] ? 'on' : ''}" data-mode="${m[0]}">${m[1]}</button>`).join('')}</div><div class="mute">${md[2]}</div>`;
+    roles = `<div class="seg">${MODES.map(m => `<button class="${st.roleMode === m[0] ? 'on' : ''}" data-mode="${m[0]}">${m[1]}</button>`).join('')}</div><div class="mute">${md[2]}</div>${recHtml()}`;
     if (custom) {
       roles += `<div class="rgrid">${CUSTOM_ORDER.map(r => {
         const c = st.custom[r] || 0, max = SINGLE_ROLES.includes(r) ? 1 : 4;
@@ -728,6 +728,7 @@ function settingsHtml() {
 function bindSettings(w) {
   if (!S || !S.you.isHost || S.phase !== 'lobby') return;
   w.querySelectorAll('[data-set]').forEach(b => b.onclick = () => { sfx('tap'); socket.emit('settings', { [b.dataset.set]: +b.dataset.v }); });
+  const ar = w.querySelector('#applyRec'); if (ar) ar.onclick = () => { sfx('tap'); socket.emit('settings', { roleMode: recMode(S.players.length) }); };
   w.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { sfx('tap'); socket.emit('settings', { roleMode: b.dataset.mode }); });
   w.querySelectorAll('[data-rc]').forEach(b => b.onclick = () => {
     const [role, d] = b.dataset.rc.split(':');
@@ -779,7 +780,7 @@ function renderGame() {
       const guessSel = r === 'rahip' ? `<div class="chips">${Object.keys(S.roleCounts || {}).filter(k => ROLES[k]).map(k =>
         `<button class="chip ${guess === k ? 'on' : ''}" data-guess="${k}">${ROLES[k][0]} ${ROLES[k][1]}</button>`).join('')}</div>` : '';
       bottom = `<div class="act ${ni.vamp ? 'v' : ''}"><h2>${t}${ni.limited ? ` <span class="pill">✋ ${S.night.uses}</span>` : ''}</h2>
-        <div class="hint">${hint}${empty} <b>${r === 'mezarci' ? 'Bir mezara' : 'Bir eve'} dokun.</b></div>${guessSel}
+        <div class="hint">${S.round === 1 ? hint + empty + ' ' : ''}<b>${r === 'mezarci' ? 'Bir mezara' : 'Bir eve'} dokun.</b></div>${guessSel}
         <div class="row">${cardBtn}${listBtn}<button class="btn primary big ${ready ? 'glow' : ''} ${ni.vamp ? 'blood' : ''}" id="confirmNight" ${ready ? '' : 'disabled'}>${ready ? '✔️ ' + sel + (r === 'rahip' ? ' = ' + ROLES[guess][1] : '') : r === 'bilge' ? `İki ev seç (${picks.length}/2)` : r === 'rahip' ? 'Ev ve rol seç' : r === 'mezarci' ? 'Bir mezara dokun' : 'Bir eve dokun'}</button></div>
         ${sleepBtn}</div>`;
     }
@@ -787,7 +788,7 @@ function renderGame() {
     title = S.tieIds ? '⚖️ Beraberlik' : `☀️ Gün ${S.round}`; sub = S.tieIds ? 'Ek tartışma' : 'Tartışma';
     mid = announceHtml() + `<div class="subtitle">“${esc(S.prompt)}”</div>`;
     const need = Math.floor(S.players.filter(p => p.alive).length / 2) + 1;
-    bottom = `<div class="hint center">📵 Telefonları bırakın, yüz yüze konuşun!</div>` +
+    bottom = `<div class="hint center">💬 Şüphelendiğin kişiyi söyle, ikna etmeye çalış.</div>` +
       (y.alive ? `<div class="row">${cardBtn}<button class="btn primary big" id="skipDay" ${S.iSkipped ? 'disabled' : ''}><span class="fill" style="width:${Math.min(100, S.skipCount / need * 100)}%"></span><span class="lbl">${S.iSkipped ? '✅ Oylamaya geçmek istedin' : '🗳️ Oylamaya geçelim'} · ${S.skipCount}/${need}</span></button></div>` : `<div class="row">${cardBtn}<div class="hint center grow">👻 Ölüler konuşmaz...</div></div>`);
   } else if (ph === 'vote') {
     title = S.tieIds ? '⚖️ Tekrar oylama' : '🗳️ Oylama'; sub = `${S.voted}/${S.totalVoters} oy verildi`;
@@ -894,10 +895,16 @@ function ask(text, ok, fn) {
   const w = openSheet(`<h3>${esc(text)}</h3><div class="row"><button class="btn ghost grow" data-close>Vazgeç</button><button class="btn primary grow" id="askOk">${ok}</button></div>`, 'ask');
   w.querySelector('#askOk').onclick = () => { closeSheet(); fn(); };
 }
+function hostMenuHtml() {
+  if (!S.you.isHost || !['night', 'day', 'vote'].includes(S.phase)) return '';
+  const t = S.timerEnd || S.paused;
+  return `${t ? `<button class="mi" id="mPause">${S.paused ? '▶️ Devam' : '⏸️ Durdur'}</button><button class="mi" id="mExtend">➕30 sn</button>` : ''}<button class="mi" id="mForce">⏭️ Geç</button>`;
+}
 function openMenu() {
   const inGame = S && S.phase !== 'lobby';
   const w = openSheet(`<h3>☰ Menü</h3>
     <div class="menu">
+      ${hostMenuHtml()}
       <button class="mi" id="mCopy">🔗 Davet linkini kopyala <small>${esc(S.code)}</small></button>
       ${inGame && S.roleCounts ? '<button class="mi" id="mGame">🎭 Bu oyundaki roller</button>' : ''}
       <button class="mi" id="snd">${muteLabel()}</button>
@@ -909,6 +916,9 @@ function openMenu() {
       <button class="mi danger" id="mLeave">🚪 Odadan çık</button>
     </div>`, 'menu');
   bindToggles();
+  const hb = (id, fn) => { const e = w.querySelector('#' + id); if (e) e.onclick = () => { closeSheet(); fn(); }; };
+  hb('mPause', () => { sfx('tap'); socket.emit('pause'); }); hb('mExtend', () => { sfx('tap'); socket.emit('extend'); });
+  hb('mForce', () => ask('Bu aşama herkes için hemen bitirilsin mi?', '⏭️ Evet, geç', () => socket.emit('force')));
   w.querySelector('#mCopy').onclick = () => { try { navigator.clipboard.writeText(inviteLink()); } catch (e) {} toast('🔗 Davet linki kopyalandı'); };
   w.querySelector('#mRules').onclick = () => openSheet(rulesHtml(), 'rules');
   w.querySelector('#mLook').onclick = () => openSheet(lookHtml(), 'look');

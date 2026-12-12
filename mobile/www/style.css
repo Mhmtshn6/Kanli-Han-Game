@@ -429,3 +429,6 @@ body.q-low .btn.glow::after, body.q-low .tm.low span { animation: none; }
 .nlog-h { font-size: .72rem; color: #a9b4ff; letter-spacing: .03em; }
 .nlog-r i { color: #8a8aa8; font-style: normal; }
 body.cine-on .nlog { display: none; }
+
+/* sadeleştirme: ana ekranda grafik düğmesi gizli (oyun içinde menüden değişir) */
+.home-foot #lite { display: none; }
