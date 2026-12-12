@@ -177,7 +177,7 @@ public class KanliHanService
                 if (room.Phase == "night" && !room.Night!.Done.Contains(b.Token))
                 {
                     room.Night.Done.Add(b.Token);
-                    if (Alive(room).All(a => room.Night.Done.Contains(a.Token))) ResolveNight(room);
+                    if (Alive(room).All(a => room.Night.Done.Contains(a.Token))) BeginActing(room);
                 }
             }
         }
@@ -307,7 +307,22 @@ public class KanliHanService
         room.Shield = null; room.Marked = null;
         room.Round = 1; room.Winner = null; room.LastHealed = null; room.History = new();
         room.Announce = new() { "Han kapıları kapandı. İlk gece başlıyor..." };
-        StartNight(room);
+        room.Phase = "intro"; room.Night = null; ClearTimer(room);
+        StartTimer(room, room.Tutorial ? 6 : IntroSec, () => { if (room.Phase == "intro") StartNight(room); });
+    }
+
+    // Gece iki parçadır: (1) seçim süresi, (2) hamle aşaması. Hamle aşaması sabit sürede 3 dilimdir
+    // (saldıranlar, gözlemciler, koruyucular); kimin ne yaptığı süreden anlaşılmasın diye süre hep aynıdır.
+    // Sunucu herkesin seçimini bildiği için kimseyi beklemez: istemciler kendi dilimlerini bu saate göre oynar.
+    const int IntroSec = 9, ActSlots = 3;
+    static int SlotSec(Room r) => r.Tutorial ? 13 : 16;
+    void BeginActing(Room room)
+    {
+        if (room.Phase != "night" || room.Night == null || room.Night.Acting) return;
+        room.Night.Acting = true;
+        foreach (var a in Alive(room)) room.Night.Done.Add(a.Token);
+        ClearTimer(room);
+        StartTimer(room, ActSlots * SlotSec(room), () => { if (room.Phase == "night") ResolveNight(room); });
     }
 
     void StartNight(Room room)
@@ -326,8 +341,7 @@ public class KanliHanService
         StartTimer(room, room.Settings.NightTime, () =>
         {
             if (room.Phase != "night") return;
-            foreach (var a in Alive(room)) room.Night!.Done.Add(a.Token);
-            ResolveNight(room);
+            BeginActing(room);
         });
     }
 
@@ -401,7 +415,7 @@ public class KanliHanService
         }
         if (target != null || targets != null) n.Acted.Add(p.Token);
         n.Done.Add(p.Token);
-        if (Alive(room).All(a => n.Done.Contains(a.Token))) ResolveNight(room);
+        if (Alive(room).All(a => n.Done.Contains(a.Token))) BeginActing(room);
     }
 
     void ResolveNight(Room room)
@@ -896,7 +910,8 @@ public class KanliHanService
                     ["vampPicks"] = IsVamp(p)
                         ? room.Night.Vamp.Select(kv => new { by = ByToken(room, kv.Key)!.Name, target = ById(room, kv.Value)!.Name }).ToList<object>()
                         : new List<object>(),
-                    ["doneCount"] = room.Night.Done.Count, ["total"] = Alive(room).Count
+                    ["doneCount"] = room.Night.Done.Count, ["total"] = Alive(room).Count,
+                    ["acting"] = room.Night.Acting, ["slotSec"] = SlotSec(room), ["slots"] = ActSlots
                 };
             }
             if (room.Phase == "day") { view["skipCount"] = room.SkipVotes.Count; view["iSkipped"] = room.SkipVotes.Contains(p.Token); }
@@ -1089,10 +1104,10 @@ public class KanliHanService
                 {
                     if (!isHost) return;
                     if (room.Phase == "day") StartVote(room);
+                    else if (room.Phase == "intro") StartNight(room);
                     else if (room.Phase == "night")
                     {
-                        foreach (var a in Alive(room)) room.Night!.Done.Add(a.Token);
-                        ResolveNight(room);
+                        if (room.Night!.Acting) ResolveNight(room); else BeginActing(room);
                     }
                     else if (room.Phase == "vote") ResolveVote(room);
                     PushRoom(room);

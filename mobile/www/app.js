@@ -163,15 +163,19 @@ function nightLogHtml() {
   if (!nightLog.length || !S || !['night', 'day'].includes(S.phase)) return '';
   return `<aside class="nlog"><b class="nlog-h">🌙 Bu gece</b>${nightLog.map(l => `<div class="nlog-r"><span>${l.e}</span> ${l.me ? '<b>Sen</b>' : `<b>${esc(l.by)}</b>`} <i>→</i> ${l.to ? esc(l.to) : '<span>meydan</span>'}</div>`).join('')}</aside>`;
 }
-function playNightActs() {
+const SLOT_OF = { 1: 0, 0: 1, 2: 2 }; // saldıranlar, gözlemciler, koruyucular
+function playNightActs(ns) {
   if (nightActs.size && S) { logNight([...nightActs.values()]); setTimeout(renderUI, 0); }
   if (!has3D || !nightActs.size) { nightActs = new Map(); return 0; }
   let end = 0;
-  for (const a of nightActs.values()) { const delay = NIGHT_TIER(a.role) * 4; const d = Scene3D.act(Object.assign({ delay }, a)); if (d) end = Math.max(end, d); }
+  const slotSec = (ns && ns.night && ns.night.slotSec) || 15, total = slotSec * ((ns && ns.night && ns.night.slots) || 3);
+  const t0 = ns && ns.timerEnd ? ns.timerEnd - total * 1000 : Date.now();
+  for (const a of nightActs.values()) { const delay = Math.max(0, (t0 + SLOT_OF[NIGHT_TIER(a.role)] * slotSec * 1000 - Date.now()) / 1000); const d = Scene3D.act(Object.assign({ delay }, a)); if (d) end = Math.max(end, d); }
   nightActs = new Map();
   return end;
 }
 socket.on('state', (s) => {
+  if (s.phase === 'night' && s.night && s.night.acting && !(S && S.night && S.night.acting && S.phase === 'night' && S.round === s.round) && nightActs.size) playNightActs(s);
   if (S && S.phase !== 'night' && s.phase === 'night') nightLog = [];
   if (S && S.phase === 'night' && s.phase !== 'night' && nightActs.size) { const e = playNightActs(); if (e) holdUntil = Date.now() + Math.min(24, e + .8) * 1000; }
   if (S && S.phase === 'night' && s.phase !== 'night' && Date.now() < holdUntil) {
@@ -384,6 +388,7 @@ function curtain(s) {
     const team = mine && mine.role ? (VAMP_ROLES.includes(mine.role) ? 'vampir' : ['kasap', 'soytari'].includes(mine.role) ? mine.role : 'koy') : '';
     sfx(team === s.winner ? 'win' : 'lose');
   } else if (s.phase === 'lobby') { ic = '🍺'; t = 'YENİ OYUN'; sub = 'Herkes masaya'; }
+  else if (s.phase === 'intro') { ic = '🃏'; t = 'ROLÜN'; sub = 'Kimseye gösterme'; cls = 'lobby'; sfx('tap'); }
   else return;
   $curtain.className = 'c-' + cls;
   $curtain.innerHTML = `<div class="c-band"><div class="c-ic">${ic}</div><div class="c-t">${esc(t)}</div><div class="c-s">${esc(sub)}</div></div>`;
@@ -416,11 +421,11 @@ function roleExtra() {
   if (!y.alive) out.push('👻 Öldün, hayalet olarak izliyorsun');
   return out.join('\n');
 }
-function roleSheet() {
+function roleSheet() { return roleCardBody() + `<button class="btn ghost" data-close>Kapat</button>`; }
+function roleCardBody() {
   const r = ROLES[S.you.role]; if (!r) return '';
   return `<div class="flipcard ${VAMP_ROLES.includes(S.you.role) ? 'v' : ''}"><div class="fc-in"><div class="re">${r[0]}</div><div class="rn">${r[1]}</div><p>${esc(r[2])}</p>
-    ${roleExtra() ? `<div class="pills">${roleExtra().split('\n').map(l => `<span class="pill">${esc(l)}</span>`).join('')}</div>` : ''}</div></div>
-    <button class="btn ghost" data-close>Kapat</button>`;
+    ${roleExtra() ? `<div class="pills">${roleExtra().split('\n').map(l => `<span class="pill">${esc(l)}</span>`).join('')}</div>` : ''}</div></div>`;
 }
 
 // ---------- 3D sahne modeli ----------
@@ -470,6 +475,7 @@ function sceneModel() {
   const base = { players, card, hanged, hangedRole: hp && hp.role ? (hp.role === 'sinsi' ? 'vampir' : hp.role) : null };
   if (cineNow) return Object.assign(base, { space: 'out', shot: 'cine', mood: cineNow.type === 'priest' ? 'dawn' : 'night', cine: cineNow, card: null });
   if (ph === 'lobby') return Object.assign(base, { space: 'in', shot: 'lobby', mood: 'lobby', card: null });
+  if (ph === 'intro') return Object.assign(base, { space: 'in', shot: 'table', mood: 'lobby', card: null });
   if (ph === 'night') return Object.assign(base, { space: 'out', shot: 'night', mood: 'night' });
   if (ph === 'day') return Object.assign(base, { space: 'in', shot: 'table', mood: S.tieIds ? 'vote' : 'day' });
   if (ph === 'vote') return Object.assign(base, { space: 'in', shot: 'vote', mood: 'vote' });
@@ -502,7 +508,9 @@ function tutorialUI() {
     h = `<div class="tut-full"><div class="tut-card"><small>${tutSlide + 1}/${BASIC.length}</small><div class="re">${r[0]}</div><h3>${r[1]}</h3><p>${esc(r[2])}</p>
       <button class="btn primary big" id="tutNext">${last ? '✅ Bitti' : 'Sonraki ▶'}</button></div></div>`;
   } else {
-    const t = ph === 'night' ? '🌙 Gece: Sen Kâhinsin 🔮. Aşağıdan bir eve dokunup onayla. O kişinin Kurt Adam olup olmadığını öğrenirsin. Kurt Adam da aynı anda birini avlıyor!'
+    const acting = ph === 'night' && S.night && S.night.acting;
+    const t = acting ? 'Gece hamleleri sırayla oynuyor. Sıran gelince karakterin seçtiğin eve gider; sonra sabah olur.'
+      : ph === 'night' ? '🌙 Gece: Sen Kâhinsin 🔮. Aşağıdan bir eve dokunup onayla. O kişinin Kurt Adam olup olmadığını öğrenirsin. Kurt Adam da aynı anda birini avlıyor!'
       : ph === 'day' ? '☀️ Sabah oldu. Duyuruları oku: gece neler olduğunu han söyler. Gerçek oyunda herkes burada tartışır. Hazır olunca "Oylamaya geçelim" de.'
       : ph === 'vote' ? '🗳️ Oylama: Kurt Adam sandığın kişiye dokunup oy ver ya da pas geç. En çok oy alan asılır. (Bu turda botlar pas geçiyor.)' : '';
     h = t ? `<div class="tut-tip">🎓 ${t}</div>` : '';
@@ -750,10 +758,16 @@ function renderGame() {
   const listBtn = `<button class="btn ghost sq" id="list" aria-label="Liste">👥</button>`;
   const cardBtn = `<button class="btn ghost sq" id="roleBtn" aria-label="Rol kartı">🃏</button>`;
 
-  if (ph === 'night') {
-    title = `🌙 Gece ${S.round}`; sub = 'Köy uyuyor';
+  if (ph === 'intro') {
+    title = 'Han salonu'; sub = 'Rolünü öğren';
+    const hintN = NIGHT_HINTS[y.role];
+    mid = `<div class="intro-card">${roleCardBody()}${hintN ? `<p class="mute center">🌙 ${hintN}</p>` : ''}</div>`;
+    bottom = `<div class="hint center">Rolünü gizli tut. Gece birazdan başlıyor…</div>`;
+  } else if (ph === 'night') {
+    title = `🌙 Gece ${S.round}`; sub = S.night && S.night.acting ? 'Hamleler sürüyor' : 'Köy uyuyor';
     const ni = nightInfo();
-    if (!y.alive) bottom = `<div class="hint">👻 Hayalet olarak köyü izliyorsun.</div>`;
+    if (y.alive && S.night && S.night.acting) { const R0 = ROLES[y.role] || ['🌙', '', '']; bottom = `<div class="act"><h2>${R0[0]} ${R0[1]} <span class="pill">🌙 Gece işleri sürüyor</span></h2><div class="hint">${esc(R0[2])}</div></div>`; }
+    else if (!y.alive) bottom = `<div class="hint">👻 Hayalet olarak köyü izliyorsun.</div>`;
     else if (S.night.done) bottom = `<div class="sleepbox"><span class="zzz"><i>z</i><i>z</i><i>Z</i></span> Uyudun · ${S.night.doneCount}/${S.night.total} kişi hazır<div class="meter"><b style="width:${S.night.doneCount / S.night.total * 100}%"></b></div></div>`;
     else if (!ni.active) {
       const why = {

@@ -827,14 +827,14 @@
     const A = ACT[o.role] || { fx: ['✨'], col: 0xffffff };
     const targets = (o.targets || []).map(id => houses.get(id)).filter(Boolean);
     if (A.square) targets.length = 0;
-    const fig = me.fig, steps = [], legs = fig.userData.legs, WS = 3.6; // yürüme hızı (m/sn), Walk animasyonuyla uyumlu
+    const fig = me.fig, steps = [], legs = fig.userData.legs, WS = 8.5; // koşar adım (m/sn), Walk animasyonu hızlandırılarak uyumlu
     const play = (n, opt) => { fig.userData.play && fig.userData.play(n, opt); };
     const still = () => { legs.forEach(l => { l.rotation.x = 0; }); fig.userData.body.position.y = 0; fig.userData.body.rotation.set(0, 0, 0); };
     let pos = doorPoint(me, 1.3);
     // düz çizgide yürü (kapı önü ↔ içerisi gibi kısa mesafeler)
     const stroll = (from, to, extra = {}) => {
       const a = from.clone(), b = to.clone(), dur = Math.max(.35, a.distanceTo(b) / WS);
-      steps.push({ dur, start: () => { fig.visible = true; play('Walk', { speed: 1.1 }); extra.start && extra.start(); }, run: (k, t) => {
+      steps.push({ dur, start: () => { fig.visible = true; play('Walk', { speed: 1.8 }); extra.start && extra.start(); }, run: (k, t) => {
         fig.position.lerpVectors(a, b, k); if (a.distanceTo(b) > .01) fig.lookAt(b.x, 0, b.z);
         legs.forEach((l, i) => { l.rotation.x = Math.sin(t * 9 + i * Math.PI) * .6; }); extra.run && extra.run(k);
       } });
@@ -845,7 +845,7 @@
     const walk = (to) => {
       const c = curveBetween(pos.clone(), to.clone()); pos = to.clone();
       if (!c) return;
-      steps.push({ dur: c.getLength() / WS, start: () => play('Walk', { speed: 1.1 }), run: (k, t) => { const p = c.getPointAt(Math.min(1, k)); fig.position.copy(p); const nx = c.getPointAt(Math.min(1, k + .02)); if (nx.distanceTo(p) > .001) fig.lookAt(nx.x, 0, nx.z); legs.forEach((l, i) => { l.rotation.x = Math.sin(t * 9 + i * Math.PI) * .6; }); } });
+      steps.push({ dur: c.getLength() / WS, start: () => play('Walk', { speed: 1.8 }), run: (k, t) => { const p = c.getPointAt(Math.min(1, k)); fig.position.copy(p); const nx = c.getPointAt(Math.min(1, k + .02)); if (nx.distanceTo(p) > .001) fig.lookAt(nx.x, 0, nx.z); legs.forEach((l, i) => { l.rotation.x = Math.sin(t * 9 + i * Math.PI) * .6; }); } });
       steps.push({ dur: .01, run: () => { still(); play('Idle'); } });
     };
     const door = (h, open) => { h.g.userData.doorGoal = open ? 1 : 0; };
@@ -858,10 +858,10 @@
     const visit = (h) => {
       const outP = doorPoint(h, 1.1), inP = doorPoint(h, -.8);
       if (pos.distanceTo(outP) > .05) stroll(pos, outP);
-      steps.push({ dur: .5, start: () => { fig.lookAt(inP.x, 0, inP.z); door(h, true); }, run: () => {} });
+      steps.push({ dur: .35, start: () => { fig.lookAt(inP.x, 0, inP.z); door(h, true); }, run: () => {} });
       stroll(outP, inP, { run: (k) => { if (k > .8) fig.visible = false; } });
-      steps.push({ dur: 1.4, start: () => { fig.visible = false; door(h, false); }, run: (k) => { if (!steps.cur.fired && k > .35) { steps.cur.fired = true; effect(h, doorPoint(h, -.5)); } } });
-      steps.push({ dur: .45, start: () => door(h, true), run: () => {} });
+      steps.push({ dur: 1.0, start: () => { fig.visible = false; door(h, false); }, run: (k) => { if (!steps.cur.fired && k > .35) { steps.cur.fired = true; effect(h, doorPoint(h, -.5)); } } });
+      steps.push({ dur: .3, start: () => door(h, true), run: () => {} });
       stroll(inP, outP, { start: () => { fig.visible = true; }, end: () => door(h, false) });
     };
     // dışarıda dur ve bak (bekçi, gardiyan, mezarcı, tellal)
@@ -873,7 +873,7 @@
     if (o.delay) steps.push({ dur: o.delay, start: () => { fig.visible = false; }, run: () => {} });
     // 1) evden çık: kapı açılır, içeriden kapı önüne yürür, kapı kapanır
     const homeIn = doorPoint(me, -.8), homeOut = doorPoint(me, 1.3);
-    steps.push({ dur: .45, start: () => { fig.visible = false; door(me, true); }, run: () => {} });
+    steps.push({ dur: .3, start: () => { fig.visible = false; door(me, true); }, run: () => {} });
     pos = homeIn; stroll(homeIn, homeOut, { run: (k) => { fig.visible = k > .15; }, end: () => door(me, false) });
     // 2) hedeflere git
     if (A.square) { const sq = VC.clone().add(new T.Vector3(0, 0, 4)); watch(null, sq, VC); }
@@ -884,17 +884,16 @@
       if (h !== me) walk(doorPoint(h, 1.1));
       visit(h);
     });
-    const actEnd = steps.reduce((a, x) => a + x.dur, 0);
     // nöbetçi (bekçi, gardiyan) sabaha kadar orada kalır; diğerleri eve döner
     if (A.stay && targets.length) { const h = targets[targets.length - 1]; steps.push({ dur: .5, run: () => { const hp = h.g.position; if (!A.behind) fig.lookAt(fig.position.x * 2 - hp.x, 0, fig.position.z * 2 - hp.z); } }); }
     else {
       walk(homeOut);
-      steps.push({ dur: .45, start: () => { fig.lookAt(homeIn.x, 0, homeIn.z); door(me, true); }, run: () => {} });
+      steps.push({ dur: .3, start: () => { fig.lookAt(homeIn.x, 0, homeIn.z); door(me, true); }, run: () => {} });
       stroll(homeOut, homeIn, { run: (k) => { if (k > .85) fig.visible = false; }, end: () => door(me, false) });
     }
     const wk = { me, steps, i: -1, t: 0, follow: !!o.follow, stay: !!A.stay && targets.length > 0 };
     steps.cur = null; me.walking = true; fig.visible = false; fig.scale.setScalar(FS); walkers.push(wk);
-    return actEnd;
+    return steps.reduce((a, x) => a + x.dur, 0); // bu hamlenin toplam süresi (bekleme dahil)
   }
 
   // ---------- kapıda kalan izler (sabaha kadar) ----------

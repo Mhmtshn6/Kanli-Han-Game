@@ -45,6 +45,7 @@ public class Night
     public Visit? Jail, Seal, Smith, Tellal, Oil, Grave, Plague, Cellat;
     public Sage? Sage;
     public HashSet<string> Spent = new(), Acted = new(), Done = new();
+    public bool Acting; // seçim bitti: hamleler sırayla oynatılıyor
 }
 
 public class RoomSettings
