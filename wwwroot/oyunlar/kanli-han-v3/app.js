@@ -163,7 +163,7 @@ function nightLogHtml() {
   if (!nightLog.length || !S || !['night', 'day'].includes(S.phase)) return '';
   return `<aside class="nlog"><b class="nlog-h">🌙 Bu gece</b>${nightLog.map(l => `<div class="nlog-r"><span>${l.e}</span> ${l.me ? '<b>Sen</b>' : `<b>${esc(l.by)}</b>`} <i>→</i> ${l.to ? esc(l.to) : '<span>meydan</span>'}</div>`).join('')}</aside>`;
 }
-const SLOT_OF = { 1: 0, 0: 1, 2: 2 }; // saldıranlar, gözlemciler, koruyucular
+const SLOT_OF = { 1: 0, 0: 0, 2: 0 }; // herkes aynı anda kendi ekranında kendi hamlesini oynar
 function playNightActs(ns) {
   if (nightActs.size && S) { logNight([...nightActs.values()]); setTimeout(renderUI, 0); }
   if (!has3D || !nightActs.size) { nightActs = new Map(); return 0; }
@@ -509,7 +509,7 @@ function tutorialUI() {
       <button class="btn primary big" id="tutNext">${last ? '✅ Bitti' : 'Sonraki ▶'}</button></div></div>`;
   } else {
     const acting = ph === 'night' && S.night && S.night.acting;
-    const t = acting ? 'Gece hamleleri sırayla oynuyor. Sıran gelince karakterin seçtiğin eve gider; sonra sabah olur.'
+    const t = acting ? 'Gece hamleleri aynı anda oynuyor. Karakterin seçtiğin eve gider; herkesin işi bitince sabah olur.'
       : ph === 'night' ? '🌙 Gece: Sen Kâhinsin 🔮. Aşağıdan bir eve dokunup onayla. O kişinin Kurt Adam olup olmadığını öğrenirsin. Kurt Adam da aynı anda birini avlıyor!'
       : ph === 'day' ? '☀️ Sabah oldu. Duyuruları oku: gece neler olduğunu han söyler. Gerçek oyunda herkes burada tartışır. Hazır olunca "Oylamaya geçelim" de.'
       : ph === 'vote' ? '🗳️ Oylama: Kurt Adam sandığın kişiye dokunup oy ver ya da pas geç. En çok oy alan asılır. (Bu turda botlar pas geçiyor.)' : '';

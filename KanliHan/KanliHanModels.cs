@@ -6,7 +6,7 @@ public class Visit { public string By = ""; public string Target = ""; }
 public class Sage { public string By = ""; public string A = ""; public string B = ""; }
 public class Exorcism { public string By = ""; public string Target = ""; public string Guess = ""; }
 public class SeerResult { public int Round { get; set; } public string Text { get; set; } = ""; }
-public class FxEvent { public int Id { get; set; } public string Type { get; set; } = ""; public string? Text { get; set; } }
+public class FxEvent { public int Id { get; set; } public string Type { get; set; } = ""; public string? Text { get; set; } public string Ph { get; set; } = "day"; }
 public class Sick { public int Stage; public string By = ""; }
 public class Cel { public int Stage; public string? Target; public int VotesLeft = 2; public bool Done; public bool Failed; }
 public class Plague { public HashSet<string> Done = new(); public bool Won; }
@@ -85,6 +85,8 @@ public class Room
     public string? Marked;
     public int FxSeq;
     public bool Tutorial;
+    public Action? PendingDay; // hamleler oynarken sonuç hesaplanmış ama sabaha geçiş bekliyor
+    public HashSet<string>? AliveSnap; // hamle aşamasında oyunculara gösterilen (sonuçtan önceki) canlı listesi
     public List<(string Id, string Name, int K)> Quick = new();
     public Dictionary<string, int>? LastVotes;
 }

@@ -106,7 +106,7 @@ public class KanliHanService
     }
 
     // ---------- kişiye özel efektler ----------
-    static void Fx(Room room, Player? p, string type, string? text = null) => p?.Fx.Add(new FxEvent { Id = ++room.FxSeq, Type = type, Text = text });
+    static void Fx(Room room, Player? p, string type, string? text = null, string ph = "day") => p?.Fx.Add(new FxEvent { Id = ++room.FxSeq, Type = type, Text = text, Ph = ph });
     static void ClearFx(Room room) { foreach (var p in room.Players) p.Fx = new(); }
 
     // ---------- gönderim ----------
@@ -314,16 +314,26 @@ public class KanliHanService
     // Gece iki parçadır: (1) seçim süresi, (2) hamle aşaması. Hamle aşaması sabit sürede 3 dilimdir
     // (saldıranlar, gözlemciler, koruyucular); kimin ne yaptığı süreden anlaşılmasın diye süre hep aynıdır.
     // Sunucu herkesin seçimini bildiği için kimseyi beklemez: istemciler kendi dilimlerini bu saate göre oynar.
-    const int IntroSec = 9, ActSlots = 3;
-    static int SlotSec(Room r) => r.Tutorial ? 13 : 16;
+    const int IntroSec = 9, ActSlots = 1;
+    static int SlotSec(Room r) => r.Tutorial ? 14 : 17;
     void BeginActing(Room room)
     {
         if (room.Phase != "night" || room.Night == null || room.Night.Acting) return;
         room.Night.Acting = true;
         foreach (var a in Alive(room)) room.Night.Done.Add(a.Token);
+        room.AliveSnap = Alive(room).Select(a => a.Id).ToHashSet();
         ClearTimer(room);
-        StartTimer(room, ActSlots * SlotSec(room), () => { if (room.Phase == "night") ResolveNight(room); });
+        ResolveNightCore(room, true); // sonuç hesaplanır; oyunculara sabaha kadar gösterilmez
+        StartTimer(room, ActSlots * SlotSec(room), () => FinishNight(room));
     }
+    void FinishNight(Room room)
+    {
+        if (room.Phase != "night") return;
+        var pd = room.PendingDay; room.PendingDay = null; room.AliveSnap = null;
+        if (pd != null) pd(); else ResolveNightCore(room, false);
+    }
+    bool Pending(Room room) => room.PendingDay != null && room.AliveSnap != null;
+    bool AliveV(Room room, Player q) => Pending(room) ? room.AliveSnap!.Contains(q.Id) : q.Alive; // hamle aşamasında ölüm gizli
 
     void StartNight(Room room)
     {
@@ -418,7 +428,8 @@ public class KanliHanService
         if (Alive(room).All(a => n.Done.Contains(a.Token))) BeginActing(room);
     }
 
-    void ResolveNight(Room room)
+    void ResolveNight(Room room) => ResolveNightCore(room, false);
+    void ResolveNightCore(Room room, bool defer)
     {
         var n = room.Night!;
         ClearFx(room);
@@ -460,13 +471,15 @@ public class KanliHanService
         void Healed(Player k)
         {
             var doc = ByToken(room, n.HealBy);
-            Fx(room, k, "healed", doc == k ? "Kendini ölümden kurtardın!" : "Ölümün eşiğinden döndün!");
+            Fx(room, k, "claw", null, "act");
+            Fx(room, k, "healed", doc == k ? "Kendini ölümden kurtardın!" : "Ölümün eşiğinden döndün!", "act");
             if (doc != null && doc != k) Fx(room, doc, "healed", $"{k.Name} senin sayende yaşıyor!");
         }
         void Shielded(Player k)
         {
             var sm = n.Smith != null ? ByToken(room, n.Smith.By) : null;
-            Fx(room, k, "shield", "Bir zırh seni korudu!");
+            Fx(room, k, "claw", null, "act");
+            Fx(room, k, "shield", "Bir zırh seni korudu!", "act");
             if (sm != null && sm != k) Fx(room, sm, "shield", $"Zırhın {k.Name} kişisini korudu!");
         }
 
@@ -561,12 +574,13 @@ public class KanliHanService
             {
                 k.Uses--;
                 lines.Add("🛡️ Kurt Adamlar saldırdı ama kurban hayatta kaldı.");
-                Fx(room, k, "armor");
+                Fx(room, k, "claw", null, "act");
+                Fx(room, k, "armor", null, "act");
             }
             else
             {
                 Die(k, "Kurt adam saldırısı");
-                Fx(room, k, "claw");
+                Fx(room, k, "claw", null, "act");
                 foreach (var w in room.Players.Where(q => q.Alive && IsVamp(q) && !blocked.Contains(q.Token))) Fx(room, w, "feast", k.Name);
                 lines.Add($"🩸 Sabah olduğunda {k.Name} ölü bulundu. Rolü: {Rn(k.Role)}.");
             }
@@ -579,7 +593,7 @@ public class KanliHanService
             if (z != null && z.Alive && !jailed.Contains(z.Id) && !zSmith)
             {
                 Die(z, "Zehir");
-                Fx(room, z, "poison");
+                Fx(room, z, "poison", null, "act");
                 Fx(room, ByToken(room, n.Poisoner), "brew", z.Name);
                 lines.Add($"🧪 {z.Name} zehirlenerek ölü bulundu. Rolü: {Rn(z.Role)}.");
             }
@@ -593,7 +607,7 @@ public class KanliHanService
                 if (PubRole(t.Role!) == n.Exorcist.Guess)
                 {
                     Die(t, "Arındırma");
-                    Fx(room, t, "purify");
+                    Fx(room, t, "purify", null, "act");
                     Fx(room, pr, "holy", t.Name);
                     lines.Add($"🕯️ Rahip bir rolü doğru bildi! {t.Name} ölü bulundu. Rolü: {Rn(t.Role)}.");
                 }
@@ -618,7 +632,7 @@ public class KanliHanService
             else
             {
                 Die(v, "Bıçak");
-                Fx(room, v, "stab");
+                Fx(room, v, "stab", null, "act");
                 var letter = ks.Name.Length > 0 ? ks.Name[..(StringInfo.GetNextTextElementLength(ks.Name))].ToUpper(new CultureInfo("tr-TR")) : "?";
                 lines.Add($"🔪 {v.Name} bıçaklanarak ölü bulundu. Rolü: {Rn(v.Role)}. Olay yerinde kanla yazılmış bir harf var: \"{letter}\".");
             }
@@ -681,7 +695,7 @@ public class KanliHanService
             if (q.Sick.Stage + 1 >= 5)
             {
                 Die(q, "Veba"); q.Sick = null;
-                Fx(room, q, "plaguedeath");
+                Fx(room, q, "plaguedeath", null, "act");
                 lines.Add($"🦠 {q.Name} veba yüzünden ölü bulundu. Rolü: {Rn(q.Role)}.");
                 continue;
             }
@@ -700,6 +714,11 @@ public class KanliHanService
         }
         if (dead.Count == 0) lines.Add(targetId != null ? "Kimse ölmedi." : "🌙 Sessiz bir gece geçti. Kimse ölmedi.");
         room.History.Add($"Gece {room.Round}: {string.Join(" ", lines)}");
+        if (defer)
+        {
+            room.PendingDay = () => { room.Announce = lines; if (CheckWin(room)) return; StartDay(room); };
+            return;
+        }
         room.Announce = lines;
         if (CheckWin(room)) return;
         StartDay(room);
@@ -857,7 +876,7 @@ public class KanliHanService
         string? myRole = p.Role == "sarhos" ? "kahin" : p.Role;
         var me = new Dictionary<string, object?>
         {
-            ["id"] = p.Id, ["name"] = p.Name, ["role"] = myRole, ["alive"] = p.Alive,
+            ["id"] = p.Id, ["name"] = p.Name, ["role"] = myRole, ["alive"] = AliveV(room, p),
             ["sick"] = p.Sick?.Stage ?? 0,
             ["isHost"] = p.Token == room.HostToken, ["seerResults"] = p.SeerResults, ["fx"] = p.Fx
         };
@@ -886,21 +905,21 @@ public class KanliHanService
             ["you"] = me, ["history"] = room.History, ["tutorial"] = room.Tutorial, ["quick"] = room.Quick.TakeLast(5).Select(q => new { id = q.Id, n = q.Name, k = q.K }).ToList(), ["lastVotes"] = room.LastVotes, ["extraWinners"] = over ? ExtraWinners(room) : new List<object>(),
             ["players"] = room.Players.Select(q => new Dictionary<string, object?>
             {
-                ["id"] = q.Id, ["name"] = q.Name, ["look"] = q.Look, ["bot"] = q.IsBot, ["alive"] = q.Alive, ["connected"] = q.Connected,
+                ["id"] = q.Id, ["name"] = q.Name, ["look"] = q.Look, ["bot"] = q.IsBot, ["alive"] = AliveV(room, q), ["connected"] = q.Connected,
                 ["isHost"] = q.Token == room.HostToken,
-                ["role"] = (!q.Alive || over) ? q.Role : (q.Id == p.Id ? (q.Role == "sarhos" ? "kahin" : q.Role) : null)
+                ["role"] = (!AliveV(room, q) || over) ? q.Role : (q.Id == p.Id ? (q.Role == "sarhos" ? "kahin" : q.Role) : null)
             }).ToList(),
             ["minPlayers"] = 4, ["maxPlayers"] = 12
         };
-        if (!p.Alive || over) view["ghost"] = room.Ghost;
+        if (!AliveV(room, p) || over) view["ghost"] = room.Ghost;
         if (room.Phase != "lobby")
         {
             var rc = new Dictionary<string, int>();
             foreach (var r0 in room.Composition) { var r = PubRole(r0); rc[r] = rc.GetValueOrDefault(r) + 1; }
             view["roleCounts"] = rc;
             if (IsVamp(p))
-                view["partners"] = room.Players.Where(q => IsVamp(q) && q.Id != p.Id).Select(q => new { id = q.Id, name = q.Name, alive = q.Alive }).ToList();
-            if (room.Phase == "night" && p.Alive && room.Night != null)
+                view["partners"] = room.Players.Where(q => IsVamp(q) && q.Id != p.Id).Select(q => new { id = q.Id, name = q.Name, alive = AliveV(room, q) }).ToList();
+            if (room.Phase == "night" && AliveV(room, p) && room.Night != null)
             {
                 view["night"] = new Dictionary<string, object?>
                 {
@@ -1107,7 +1126,7 @@ public class KanliHanService
                     else if (room.Phase == "intro") StartNight(room);
                     else if (room.Phase == "night")
                     {
-                        if (room.Night!.Acting) ResolveNight(room); else BeginActing(room);
+                        if (room.Night!.Acting) FinishNight(room); else BeginActing(room);
                     }
                     else if (room.Phase == "vote") ResolveVote(room);
                     PushRoom(room);

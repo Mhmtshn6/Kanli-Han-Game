@@ -554,17 +554,27 @@
     play(ev.type); buzz(VIB[sc.k] || [80]);
   }
 
+  const seenFx = {};
   function handle(s) {
     if (!s || !s.you || !s.you.fx) return;
-    const key = `kh3_fx_${s.code}_${s.you.id}`;
-    let seen = 0; try { seen = +sessionStorage.getItem(key) || 0; } catch (e) {}
-    const fresh = s.you.fx.filter(f => f.id > seen);
+    const key = `kh4_fx_${s.code}_${s.you.id}`;
+    let set = seenFx[key];
+    if (!set) { set = seenFx[key] = new Set(); try { JSON.parse(sessionStorage.getItem(key) || '[]').forEach(i => set.add(i)); } catch (e) {} }
+    // hamle aşamasında yalnızca hedefin kendi sahneleri (saldırı, kurtuluş...) oynar; diğerleri sabah başlayınca
+    const acting = s.phase === 'night' && s.night && s.night.acting;
+    const fresh = s.you.fx.filter(f => !set.has(f.id) && (!acting || f.ph === 'act'));
     if (!fresh.length) return;
-    try { sessionStorage.setItem(key, String(Math.max(...fresh.map(f => f.id)))); } catch (e) {}
+    fresh.forEach(f => set.add(f.id));
+    try { sessionStorage.setItem(key, JSON.stringify([...set].slice(-60))); } catch (e) {}
     const first = ['claw', 'stab', 'poison', 'plaguedeath', 'sorrow', 'purify', 'rope', 'jester', 'curse', 'gavel', 'healed', 'shield', 'armor', 'jail', 'seal', 'fever'];
     const rank = (f) => { const i = first.indexOf(f.type); return i < 0 ? 99 : i; };
-    queue.push(...fresh.sort((a, b) => rank(a) - rank(b)));
-    clearTimeout(timer); timer = setTimeout(next, 900);
+    queue.push(...(acting ? fresh : fresh.sort((a, b) => rank(a) - rank(b))));
+    let wait = 900;
+    if (acting) { // saldırı sahnesi, karakter hamleleri başladıktan biraz sonra başlasın
+      const slotMs = (s.night.slotSec || 17) * 1000, start = (s.timerEnd || Date.now()) - slotMs * (s.night.slots || 1);
+      wait = Math.max(900, start + 3500 - Date.now());
+    }
+    clearTimeout(timer); timer = setTimeout(next, wait);
   }
 
   // ---------- Rahip'in vicdan azabı: herkesin gördüğü sahne (duyuru herkese açık) ----------
