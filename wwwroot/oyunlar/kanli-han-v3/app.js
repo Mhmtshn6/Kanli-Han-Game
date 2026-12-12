@@ -372,6 +372,7 @@ function playCine(c) {
 function cineCaption() {
   const c = cineNow, R = c.role && ROLES[c.role];
   if (c.type === 'hang') return `<div class="cine-cap"><b>⚖️ Han hükmünü verdi</b><span>${esc(c.name)} darağacına yürüyor...${R ? `<br><i>Rolü: ${R[0]} ${R[1]}</i>` : ''}</span></div>`;
+  if (c.type === 'trailer') return '';
   return `<div class="cine-cap priest"><b>🕯️ Bir Rahip varmış...</b><span>${esc(c.name)} vicdan azabıyla köyün meydanına yürüdü.<br><i>Artık yok.</i></span></div>`;
 }
 

@@ -986,6 +986,11 @@
       cine.crowdLight = add(new T.PointLight(0xff8a3a, 2.2, 16, 1.4)); cine.crowdLight.position.set(G0.x, 2.2, G0.z + 6);
       cine.rope = U.rope; cine.dur = 13;
       U.trapL.rotation.z = 0; U.trapR.rotation.z = 0; U.lever.rotation.x = -.5; U.setRope(DK + 3.0);
+    } else if (o.type === 'trailer') {
+      const wolf = add(makeVillager('Kurt', true, 'vampir')); wolf.scale.setScalar(FS * 1.2); cine.fig = wolf;
+      const ang = Math.PI * 1.4, pt = (r) => new T.Vector3(VC.x + Math.cos(ang) * r, 0, VC.z + Math.sin(ang) * r); // iki ev arasındaki boşluktan iner
+      cine.path = new T.CatmullRomCurve3([pt(37), pt(30), pt(22), pt(15), pt(10)]);
+      wolf.position.copy(cine.path.getPointAt(0)); wolf.lookAt(VC.x, 0, VC.z); cine.dur = 26;
     } else if (o.type === 'priest') {
       const h = houses.get(o.id);
       const f = add(makeVillager(o.name, true, 'rahip')); f.scale.setScalar(FS); cine.fig = f;
@@ -1049,6 +1054,17 @@
       }
       (c.cones || []).forEach(() => {});
       if (c.crowdLight) c.crowdLight.intensity = 2 + Math.sin(t * 13) * .25 + Math.sin(t * 7.3) * .2;
+    } else if (c.type === 'trailer') {
+      const k01 = (a, b, x) => clamp01((x - a) / (b - a)), cam = (p, a, cutNow) => { cineCam.pos = p; cineCam.at = a; if (cutNow) cineCam.cut = true; };
+      const run = k01(4.5, 17, T0), p = c.path.getPointAt(run), nx = c.path.getPointAt(Math.min(1, run + .02));
+      if (T0 >= 4.5 && !c.w) { c.w = 1; f.userData.play('Walk', { speed: 1.5 }); }
+      if (T0 >= 4.5 && run < 1) { f.position.copy(p); if (nx.distanceTo(p) > .001) f.lookAt(nx.x, 0, nx.z); f.userData.legs.forEach((l, i) => { l.rotation.x = Math.sin(t * 9 + i * Math.PI) * .6; }); }
+      if (T0 >= 17 && !c.roar) { c.roar = 1; f.userData.legs.forEach(l => { l.rotation.x = 0; }); f.lookAt(VC.x + 1, 0, VC.z + 40); f.userData.play('Attack', { once: true, speed: .5, restart: true }); chaos.flash = 1; chaos.shake = .12; window.KHFX && KHFX.play('thunder'); burst(f.position.clone().add(new T.Vector3(0, 3, 0)), ['🦇', '🦇', '🌙'], 10); }
+      const w = f.position, out = new T.Vector3(Math.cos(Math.PI * 1.4), 0, Math.sin(Math.PI * 1.4)); // köyden dışarı (kurdun geldiği yön)
+      if (T0 < 4.5) { if (!c.sa) { c.sa = 1; cam([VC.x + 4, 3, VC.z + 9], [w.x, w.y + 2.5, w.z], true); } cam([VC.x + 4, 3 - T0 * .1, VC.z + 9 - T0 * .7], [w.x, w.y + 2.5, w.z]); }
+      else if (T0 < 10) { if (!c.sb) { c.sb = 1; cam([VC.x + 3, 1.4, VC.z + 6], [w.x, w.y + 1.4, w.z], true); } cam([VC.x + 3, 1.4, VC.z + 6 - (T0 - 4.5) * .3], [w.x, w.y + 1.4, w.z]); }
+      else if (T0 < 17) { if (!c.sc) { c.sc = 1; } cam([w.x + out.x * 6.5, 3.4, w.z + out.z * 6.5], [w.x, w.y + 1.5, w.z], T0 < 10.05); }
+      else { const q = T0 - 17; if (!c.sd) { c.sd = 1; cam([w.x + 5.5, .55, w.z + 6.2], [w.x, w.y + 2.3, w.z], true); } cam([w.x + 5.5 - q * .12, .55 + q * .04, w.z + 6.2 - q * .3], [w.x, w.y + 2.3 + q * .02, w.z]); }
     } else if (c.type === 'priest') {
       if (T0 > 2 && T0 < 5.2) { if (!c.w) { c.w = 1; f.userData.play('Walk'); } walkFig(f, (T0 - 2) / 3.2, c.path, t); }
       if (T0 >= 5.2 && !c.knelt) { c.knelt = 1; f.userData.play('Spell1'); f.lookAt(c.spot.x, 0, c.spot.z + 10); c.base = f.quaternion.clone(); c.candles.forEach(x => { x.visible = true; }); window.KHFX && KHFX.play('priest'); burst(c.spot.clone(), ['✨'], 8); }
@@ -1151,7 +1167,7 @@
     if (ff) { const f = ff.position; let dx = VC.x - f.x, dz = VC.z - f.z; const L = Math.hypot(dx, dz); if (L < 2) { dx = 0; dz = 1; } else { dx /= L; dz /= L; } s.pos = [f.x + dx * 5.2 - dz * 1.6, 3.4, f.z + dz * 5.2 + dx * 1.6]; s.at = [f.x, 1.2, f.z]; }
     if (sp === 'out' && model.shot === 'cine' && cineCam.pos) { s.pos = cineCam.pos.slice(); s.at = cineCam.at.slice(); }
     // dikey telefon ekranında masanın tamamı görünsün diye kamera geri çekilir
-    const zf = sp === 'in' ? Math.min(1.6, Math.max(1, .62 / camera.aspect)) : (camera.aspect < .75 ? 1.5 : 1);
+    const zf = sp === 'in' ? Math.min(1.6, Math.max(1, .62 / camera.aspect)) : (camera.aspect < .75 && !(cine && cine.type === 'trailer') ? 1.5 : 1);
     for (let i = 0; i < 3; i++) s.pos[i] = s.at[i] + (s.pos[i] - s.at[i]) * zf;
     if (sp === 'in') { s.pos[1] = Math.min(s.pos[1], H - 1); s.pos[2] = Math.max(-ROOM / 2 + .6, Math.min(s.pos[2], ROOM / 2 - .6)); s.pos[0] = Math.max(-ROOM / 2 + .6, Math.min(s.pos[0], ROOM / 2 - .6)); }
     // mekân değişince kamera kesme ile geçer (aşama perdesinin arkasında), sonra yavaşça yerine süzülür
