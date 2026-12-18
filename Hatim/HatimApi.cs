@@ -238,10 +238,13 @@ if(/Android/i.test(navigator.userAgent)){var a=document.getElementById('ac');if(
                 : Results.Ok(Gorunum(h, r.KisiId));
         });
 
-        g.MapGet("/{kod}", async (string kod, string? kisiId, HatimDepo depo) =>
+        // Gizli kimlik tercihen "X-Kisi" başlığıyla gelir (adres satırındaki değerler günlüklere yazılır);
+        // eski uygulama sürümleri için ?kisiId= de kabul edilir.
+        g.MapGet("/{kod}", async (string kod, string? kisiId, HttpRequest istek, HatimDepo depo) =>
         {
+            var kimlik = istek.Headers["X-Kisi"].FirstOrDefault() ?? kisiId;
             var h = await depo.Oku(kod.ToUpperInvariant());
-            return h is null ? Results.NotFound(new { hata = "Bu kodla bir halka yok." }) : Results.Ok(Gorunum(h, kisiId));
+            return h is null ? Results.NotFound(new { hata = "Bu kodla bir halka yok." }) : Results.Ok(Gorunum(h, kimlik));
         });
 
         g.MapPost("/{kod}/katil", async (string kod, KatilIstek r, HatimDepo depo) =>

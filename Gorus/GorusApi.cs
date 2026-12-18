@@ -77,7 +77,8 @@ public static class GorusApi
             if (!string.IsNullOrEmpty(r.Web)) return Results.Ok(new { tamam = true });
 
             var metin = Temizle(r.Metin, 3000);
-            var konular = (r.Konular ?? []).Select(k => Temizle(k, 30)).Where(k => k.Length > 0).Take(10).ToArray();
+            // Konular e-posta konusuna girer: satır sonu içeremez (başlık enjeksiyonu).
+            var konular = (r.Konular ?? []).Select(k => Regex.Replace(Temizle(k, 30), @"[\r\n]+", " ")).Where(k => k.Length > 0).Take(10).ToArray();
             if (metin.Length == 0 && konular.Length == 0)
                 return Results.BadRequest(new { hata = "Bir konu seç ya da birkaç kelime yaz." });
 
@@ -104,8 +105,10 @@ public static class GorusApi
             try
             {
                 Directory.CreateDirectory(klasor);
-                await File.AppendAllTextAsync(Path.Combine(klasor, $"{DateTime.UtcNow:yyyy-MM}.jsonl"),
-                    JsonSerializer.Serialize(kayit, JsonAyar) + "\n", new UTF8Encoding(false));
+                var dosya = Path.Combine(klasor, $"{DateTime.UtcNow:yyyy-MM}.jsonl");
+                // Disk dolmasın: ayda en fazla 25 MB görüş yedeği (e-posta yine gider).
+                if (!File.Exists(dosya) || new FileInfo(dosya).Length < 25 * 1024 * 1024)
+                    await File.AppendAllTextAsync(dosya, JsonSerializer.Serialize(kayit, JsonAyar) + "\n", new UTF8Encoding(false));
             }
             catch (Exception e)
             {
