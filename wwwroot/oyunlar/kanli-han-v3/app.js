@@ -93,7 +93,7 @@ let toastT = null;
 function toast(m) {
   const t = document.getElementById('toast');
   t.textContent = m; t.classList.remove('on'); void t.offsetWidth; t.classList.add('on');
-  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2400);
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), Math.max(3500, String(m).length * 90));
 }
 
 // ---------- durum ----------
@@ -170,7 +170,7 @@ function playNightActs(ns) {
   let end = 0;
   const slotSec = (ns && ns.night && ns.night.slotSec) || 15, total = slotSec * ((ns && ns.night && ns.night.slots) || 3);
   const t0 = ns && ns.timerEnd ? ns.timerEnd - total * 1000 : Date.now();
-  for (const a of nightActs.values()) { const delay = Math.max(0, (t0 + SLOT_OF[NIGHT_TIER(a.role)] * slotSec * 1000 - Date.now()) / 1000); const d = Scene3D.act(Object.assign({ delay }, a)); if (d) end = Math.max(end, d); }
+  for (const a of nightActs.values()) { const delay = Math.max(0, (t0 + SLOT_OF[NIGHT_TIER(a.role)] * slotSec * 1000 - Date.now()) / 1000); const d = Scene3D.act(Object.assign({ delay, max: slotSec - 2 }, a)); if (d) end = Math.max(end, d); }
   nightActs = new Map();
   return end;
 }
@@ -203,7 +203,7 @@ function onState(s) {
     if (!first) { curtain(s); vib(s.phase === 'vote' || s.phase === 'over' ? [150, 80, 150] : 200); }
     if (s.phase !== 'lobby' && !wakeLock) keepAwake();
     annOpen = (s.phase === 'day' || s.phase === 'over') && (s.announce || []).length > 0;
-    clearTimeout(annTimer); if (annOpen) annTimer = setTimeout(() => { annOpen = false; S && renderUI(); }, 14000);
+
     // sinematikler: asılan kişi darağacına yürür; vicdan azabından ölen Rahip sabah meydanda diz çöker
     if (!first && has3D) {
       const lyn = was === 'vote' && (s.phase === 'night' || s.phase === 'over') ? s.players.filter(p => justDied.has(p.id)).map(p => p.name) : [];
@@ -396,7 +396,7 @@ function curtain(s) {
   void $curtain.offsetWidth;
   $curtain.classList.add('on'); document.body.classList.add('curtain-on');
   clearTimeout(curtain.t);
-  curtain.t = setTimeout(() => { $curtain.classList.remove('on'); document.body.classList.remove('curtain-on'); }, 2000);
+  curtain.t = setTimeout(() => { $curtain.classList.remove('on'); document.body.classList.remove('curtain-on'); }, 2800);
 }
 
 // ---------- rol kartı ----------

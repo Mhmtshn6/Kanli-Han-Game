@@ -827,16 +827,16 @@
     const A = ACT[o.role] || { fx: ['✨'], col: 0xffffff };
     const targets = (o.targets || []).map(id => houses.get(id)).filter(Boolean);
     if (A.square) targets.length = 0;
-    const fig = me.fig, steps = [], legs = fig.userData.legs, WS = 8.5; // koşar adım (m/sn), Walk animasyonu hızlandırılarak uyumlu
+    const fig = me.fig, steps = [], legs = fig.userData.legs, WS = 4.8; // koşar adım (m/sn), Walk animasyonu hızlandırılarak uyumlu
     const play = (n, opt) => { fig.userData.play && fig.userData.play(n, opt); };
     const still = () => { legs.forEach(l => { l.rotation.x = 0; }); fig.userData.body.position.y = 0; fig.userData.body.rotation.set(0, 0, 0); };
     let pos = doorPoint(me, 1.3);
     // düz çizgide yürü (kapı önü ↔ içerisi gibi kısa mesafeler)
     const stroll = (from, to, extra = {}) => {
       const a = from.clone(), b = to.clone(), dur = Math.max(.35, a.distanceTo(b) / WS);
-      steps.push({ dur, start: () => { fig.visible = true; play('Walk', { speed: 1.8 }); extra.start && extra.start(); }, run: (k, t) => {
+      steps.push({ dur, start: () => { fig.visible = true; play('Walk', { speed: 1.1 }); extra.start && extra.start(); }, run: (k, t) => {
         fig.position.lerpVectors(a, b, k); if (a.distanceTo(b) > .01) fig.lookAt(b.x, 0, b.z);
-        legs.forEach((l, i) => { l.rotation.x = Math.sin(t * 9 + i * Math.PI) * .6; }); extra.run && extra.run(k);
+        legs.forEach((l, i) => { l.rotation.x = Math.sin(t * 6 + i * Math.PI) * .6; }); extra.run && extra.run(k);
       } });
       steps.push({ dur: .01, run: () => { still(); play('Idle'); extra.end && extra.end(); } });
       pos = b.clone();
@@ -845,7 +845,7 @@
     const walk = (to) => {
       const c = curveBetween(pos.clone(), to.clone()); pos = to.clone();
       if (!c) return;
-      steps.push({ dur: c.getLength() / WS, start: () => play('Walk', { speed: 1.8 }), run: (k, t) => { const p = c.getPointAt(Math.min(1, k)); fig.position.copy(p); const nx = c.getPointAt(Math.min(1, k + .02)); if (nx.distanceTo(p) > .001) fig.lookAt(nx.x, 0, nx.z); legs.forEach((l, i) => { l.rotation.x = Math.sin(t * 9 + i * Math.PI) * .6; }); } });
+      steps.push({ dur: c.getLength() / WS, start: () => play('Walk', { speed: 1.1 }), run: (k, t) => { const p = c.getPointAt(Math.min(1, k)); fig.position.copy(p); const nx = c.getPointAt(Math.min(1, k + .02)); if (nx.distanceTo(p) > .001) fig.lookAt(nx.x, 0, nx.z); legs.forEach((l, i) => { l.rotation.x = Math.sin(t * 6 + i * Math.PI) * .6; }); } });
       steps.push({ dur: .01, run: () => { still(); play('Idle'); } });
     };
     const door = (h, open) => { h.g.userData.doorGoal = open ? 1 : 0; };
@@ -860,14 +860,14 @@
       if (pos.distanceTo(outP) > .05) stroll(pos, outP);
       steps.push({ dur: .35, start: () => { fig.lookAt(inP.x, 0, inP.z); door(h, true); }, run: () => {} });
       stroll(outP, inP, { run: (k) => { if (k > .8) fig.visible = false; } });
-      steps.push({ dur: 1.0, start: () => { fig.visible = false; door(h, false); }, run: (k) => { if (!steps.cur.fired && k > .35) { steps.cur.fired = true; effect(h, doorPoint(h, -.5)); } } });
+      steps.push({ dur: 2.2, start: () => { fig.visible = false; door(h, false); }, run: (k) => { if (!steps.cur.fired && k > .35) { steps.cur.fired = true; effect(h, doorPoint(h, -.5)); } } });
       steps.push({ dur: .3, start: () => door(h, true), run: () => {} });
       stroll(inP, outP, { start: () => { fig.visible = true; }, end: () => door(h, false) });
     };
     // dışarıda dur ve bak (bekçi, gardiyan, mezarcı, tellal)
     const watch = (h, spot, faceTo) => {
       if (pos.distanceTo(spot) > .05) walk(spot);
-      steps.push({ dur: 1.4, start: () => { still(); play('Idle'); if (faceTo) fig.lookAt(faceTo.x, 0, faceTo.z); }, run: (k) => { if (!steps.cur.fired && k > .3) { steps.cur.fired = true; effect(h, spot); } } });
+      steps.push({ dur: 2.6, start: () => { still(); play('Idle'); if (faceTo) fig.lookAt(faceTo.x, 0, faceTo.z); }, run: (k) => { if (!steps.cur.fired && k > .3) { steps.cur.fired = true; effect(h, spot); } } });
     };
     // 0) rol sırası gelene kadar evde bekle
     if (o.delay) steps.push({ dur: o.delay, start: () => { fig.visible = false; }, run: () => {} });
@@ -891,6 +891,8 @@
       steps.push({ dur: .3, start: () => { fig.lookAt(homeIn.x, 0, homeIn.z); door(me, true); }, run: () => {} });
       stroll(homeOut, homeIn, { run: (k) => { if (k > .85) fig.visible = false; }, end: () => door(me, false) });
     }
+    const busy = steps.reduce((a, x) => a + x.dur, 0) - (o.delay || 0);
+    if (o.max && busy > o.max) steps.forEach((x, i) => { if (i || !o.delay) x.dur *= o.max / busy; });
     const wk = { me, steps, i: -1, t: 0, follow: !!o.follow, stay: !!A.stay && targets.length > 0 };
     steps.cur = null; me.walking = true; fig.visible = false; fig.scale.setScalar(FS); walkers.push(wk);
     return steps.reduce((a, x) => a + x.dur, 0); // bu hamlenin toplam süresi (bekleme dahil)
@@ -1156,7 +1158,7 @@
     if (document.hidden || !host) return;
     if (QC().fps && now - lastFrame < 1000 / QC().fps - 2) return; // performans modunda kare sınırı
     lastFrame = now;
-    const dt = Math.min(clock.getDelta(), .1), t = clock.elapsedTime, k = 1 - Math.exp(-dt * 2.2);
+    const dt = Math.min(clock.getDelta(), .1), t = clock.elapsedTime, k = 1 - Math.exp(-dt * 2.2), fk = 1 - Math.exp(-dt * 4);
     // otomatik kalite: ilk saniyelerde yavaşsa bir kademe düşür
     if (!autoDone) { fpsT += dt; fpsN++; if (fpsT > 5) { autoDone = true; const f = fpsN / fpsT; if (f < 26 && Q !== 'low') { Q = Q === 'high' && f > 18 ? 'mid' : 'low'; applyQuality(); onAutoLow(Q); } } }
     const sp = model.space;
@@ -1164,7 +1166,7 @@
     const s = (SHOTS[model.shot] || SHOTS.home)(t);
     // gece kendi karakterin yürürken kamera onu takip eder
     const ff = sp === 'out' && model.shot === 'night' ? followTarget() : null;
-    if (ff) { const f = ff.position; let dx = VC.x - f.x, dz = VC.z - f.z; const L = Math.hypot(dx, dz); if (L < 2) { dx = 0; dz = 1; } else { dx /= L; dz /= L; } s.pos = [f.x + dx * 5.2 - dz * 1.6, 3.4, f.z + dz * 5.2 + dx * 1.6]; s.at = [f.x, 1.2, f.z]; }
+    if (ff) { const f = ff.position; let dx = VC.x - f.x, dz = VC.z - f.z; const L = Math.hypot(dx, dz); if (L < 2) { dx = 0; dz = 1; } else { dx /= L; dz /= L; } s.pos = [f.x + dx * 6.4 - dz * 2, 4.2, f.z + dz * 6.4 + dx * 2]; s.at = [f.x, 1.2, f.z]; }
     if (sp === 'out' && model.shot === 'cine' && cineCam.pos) { s.pos = cineCam.pos.slice(); s.at = cineCam.at.slice(); }
     // dikey telefon ekranında masanın tamamı görünsün diye kamera geri çekilir
     const zf = sp === 'in' ? Math.min(1.6, Math.max(1, .62 / camera.aspect)) : (camera.aspect < .75 && !(cine && cine.type === 'trailer') ? 1.5 : 1);
@@ -1175,7 +1177,7 @@
       lastSpace = sp;
       camPos.set(s.pos[0], s.pos[1] + (sp === 'out' ? 10 : 1.2), s.pos[2] + (sp === 'out' ? 8 : 1.5)); camAt.set(s.at[0], s.at[1], s.at[2]);
     }
-    camPos.lerp(tmp.set(s.pos[0], s.pos[1], s.pos[2]), k * .9); camAt.lerp(tmp.set(s.at[0], s.at[1], s.at[2]), k);
+    camPos.lerp(tmp.set(s.pos[0], s.pos[1], s.pos[2]), ff ? fk : k * .9); camAt.lerp(tmp.set(s.at[0], s.at[1], s.at[2]), ff ? fk : k);
     if (cineCam.cut && sp === 'out' && model.shot === 'cine') { cineCam.cut = false; camPos.set(s.pos[0], s.pos[1], s.pos[2]); camAt.set(s.at[0], s.at[1], s.at[2]); }
     if (sp === 'out' && model.shot === 'cine' && cine) { camPos.lerp(tmp.set(s.pos[0], s.pos[1], s.pos[2]), Math.min(1, dt * 6)); camAt.lerp(tmp.set(s.at[0], s.at[1], s.at[2]), Math.min(1, dt * 7)); }
     camera.position.copy(camPos); camera.lookAt(camAt);

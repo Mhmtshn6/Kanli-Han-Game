@@ -543,8 +543,10 @@
     }
     raf = requestAnimationFrame(loop);
     const close = () => { if (!el.isConnected || el.classList.contains('out')) return; el.classList.add('out'); setTimeout(() => { cancelAnimationFrame(raf); el.remove(); onEnd && onEnd(); }, 280); };
-    el.onclick = close;
-    setTimeout(close, sc.dur);
+    const born = performance.now(), hold = sc.k === 'info';
+    el.onclick = () => { if (!hold || performance.now() - born > 900) close(); }; // yanlışlıkla hemen kapanmasın
+    if (hold) { el.querySelector('.fxs-text small').textContent = window.KH_T ? KH_T('kapatmak için dokun') : 'kapatmak için dokun'; el.querySelector('.fxs-bar').style.display = 'none'; }
+    if (!hold) setTimeout(close, sc.dur);
     return el;
   }
   function show(ev) {
@@ -572,7 +574,7 @@
     let wait = 900;
     if (acting) { // saldırı sahnesi, karakter hamleleri başladıktan biraz sonra başlasın
       const slotMs = (s.night.slotSec || 20) * 1000, start = (s.timerEnd || Date.now()) - slotMs * (s.night.slots || 1);
-      wait = Math.max(900, start + 3500 - Date.now());
+      wait = Math.max(900, start + 6000 - Date.now());
     }
     clearTimeout(timer); timer = setTimeout(next, wait);
   }

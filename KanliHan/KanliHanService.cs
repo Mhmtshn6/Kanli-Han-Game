@@ -314,8 +314,8 @@ public class KanliHanService
     // Gece iki parçadır: (1) seçim süresi, (2) hamle aşaması. Hamle aşaması sabit sürede 3 dilimdir
     // (saldıranlar, gözlemciler, koruyucular); kimin ne yaptığı süreden anlaşılmasın diye süre hep aynıdır.
     // Sunucu herkesin seçimini bildiği için kimseyi beklemez: istemciler kendi dilimlerini bu saate göre oynar.
-    const int IntroSec = 9, ActSlots = 1;
-    static int SlotSec(Room r) => r.Tutorial ? 14 : 20;
+    const int IntroSec = 12, ActSlots = 1;
+    static int SlotSec(Room r) => r.Tutorial ? 22 : 28;
     void BeginActing(Room room)
     {
         if (room.Phase != "night" || room.Night == null || room.Night.Acting) return;
