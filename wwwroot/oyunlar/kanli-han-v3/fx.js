@@ -544,7 +544,7 @@
     }
     if (!window.KH_CARDS) raf = requestAnimationFrame(loop);
     const close = () => { if (!el.isConnected || el.classList.contains('out')) return; el.classList.add('out'); setTimeout(() => { cancelAnimationFrame(raf); el.remove(); onEnd && onEnd(); }, 280); };
-    const born = performance.now(), hold = sc.k === 'info';
+    const born = performance.now(), hold = sc.k === 'info' || window.KH_PASS;
     el.onclick = () => { if (!hold || performance.now() - born > 900) close(); }; // yanlışlıkla hemen kapanmasın
     if (hold) { el.querySelector('.fxs-text small').textContent = window.KH_T ? KH_T('kapatmak için dokun') : 'kapatmak için dokun'; el.querySelector('.fxs-bar').style.display = 'none'; }
     if (!hold) setTimeout(close, sc.dur);

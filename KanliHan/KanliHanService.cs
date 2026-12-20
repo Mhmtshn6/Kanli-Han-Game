@@ -309,6 +309,7 @@ public class KanliHanService
         room.Round = 1; room.Winner = null; room.LastHealed = null; room.History = new();
         room.Announce = new() { "Han kapıları kapandı. İlk gece başlıyor..." };
         room.Phase = "intro"; room.Night = null; ClearTimer(room);
+        if (room.LocalKey != null) return; // tek telefonda herkes rolünü görene kadar beklenir
         StartTimer(room, room.Tutorial ? 6 : IntroSec, () => { if (room.Phase == "intro") StartNight(room); });
     }
 
@@ -982,6 +983,39 @@ public class KanliHanService
                     PushRoom(nr);
                     return;
                 }
+                case "local": // tek telefon: isimler oturma sırasıyla gelir
+                {
+                    if (data.ValueKind != JsonValueKind.Object || !data.TryGetProperty("names", out var ns) || ns.ValueKind != JsonValueKind.Array) return;
+                    var names = ns.EnumerateArray().Select(x => (x.GetString() ?? "").Trim()).Where(x => x != "").Select(x => x.Length > 14 ? x[..14] : x).ToList();
+                    if (names.Count < 4 || names.Count > 12) { Err("4-12 oyuncu gerekli."); return; }
+                    if (names.Distinct(StringComparer.CurrentCultureIgnoreCase).Count() != names.Count) { Err("Aynı isim iki kez yazılmış."); return; }
+                    var hostToken = Rid();
+                    var nr = NewRoom(hostToken); var key = Rid(12);
+                    nr.LocalKey = key; nr.Settings.DayTime = 0; nr.Settings.NightTime = 0; nr.Settings.ExtraTime = 0;
+                    var mode = Str(data, "roleMode"); nr.Settings.RoleMode = mode == "adv" || mode == "custom" ? mode : "easy";
+                    if (data.TryGetProperty("custom", out var lc) && lc.ValueKind == JsonValueKind.Object)
+                        nr.Settings.Custom = CustomRoles.ToDictionary(r => r, r => Math.Max(0, Math.Min(SingleRoles.Contains(r) ? 1 : 4, lc.TryGetProperty(r, out var x) ? ParseInt(x) ?? 0 : 0)));
+                    foreach (var nm in names) nr.Players.Add(new Player { Id = Rid(3), Token = nr.Players.Count == 0 ? hostToken : Rid(), Name = nm, Cards = true });
+                    List<string>? roles; string? error = null;
+                    if (nr.Settings.RoleMode == "custom") (roles, error) = BuildCustom(nr, names.Count); else roles = ComposeRoles(names.Count, nr.Settings.RoleMode);
+                    if (error != null) { _rooms.Remove(nr.Code); Err(error); return; }
+                    cn.Room = nr; cn.Token = null;
+                    StartGame(nr, roles!);
+                    Send(connId, "local", new { code = nr.Code, key, ids = nr.Players.Select(p => p.Id) });
+                    return;
+                }
+                case "seat": // tek telefon: cihaz şu an hangi oyuncunun elinde
+                {
+                    var sr = room;
+                    if (sr == null && _rooms.TryGetValue(Str(data, "code") ?? "", out var found)) sr = found; // kopan bağlantı geri geldi
+                    if (sr?.LocalKey == null || Str(data, "key") != sr.LocalKey) { Err("Böyle bir oda yok."); return; }
+                    var who = sr.Players.FirstOrDefault(p => p.Id == Str(data, "id"));
+                    if (who == null) return;
+                    foreach (var p in sr.Players) { p.ConnId = null; p.Connected = true; }
+                    who.ConnId = connId; cn.Room = sr; cn.Token = who.Token;
+                    PushRoom(sr);
+                    return;
+                }
                 case "tutorial":
                 {
                     var name = (Str(data, "name") ?? "").Trim(); if (name.Length > 14) name = name[..14];
@@ -1183,6 +1217,12 @@ public class KanliHanService
             r = cn.Room; p = r != null ? ByToken(r, cn.Token) : null;
             // Eski bağlantı, aynı oyuncunun yeni bağlantısından sonra kapanırsa yeni bağlantıyı bozmasın
             if (r == null || p == null || p.ConnId != connId) return;
+            if (r.LocalKey != null) // tek telefon: ekran kapanabilir; kimseyi düşürme, uzun süre dönülmezse odayı sil
+            {
+                p.ConnId = null; var lr = r;
+                _ = Task.Run(async () => { await Task.Delay(TimeSpan.FromHours(2)); lock (_gate) { if (_rooms.ContainsKey(lr.Code) && lr.Players.All(q => q.ConnId == null)) { ClearTimer(lr); _rooms.Remove(lr.Code); } } });
+                return;
+            }
             p.Connected = false; p.ConnId = null;
             PushRoom(r);
             // Kurucu düştüyse kısa süre (yenileme payı) sonra yetki bağlı ilk oyuncuya geçer

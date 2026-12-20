@@ -126,6 +126,7 @@ else document.body.classList.add('no3d');
 
 // ---------- bağlantı ----------
 socket.on('connect', () => {
+  if (window.KH_PASS) return; // tek telefon modunu tek.js yönetir
   const code = urlCode || savedCode;
   if (token && code && (!urlCode || urlCode === savedCode)) socket.emit('join', { code, token });
   else if (!S) render();
@@ -137,12 +138,12 @@ socket.on('err', (m) => {
 let wakeLock = null;
 async function keepAwake() { try { wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {} }
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState !== 'visible') return;
+  if (document.visibilityState !== 'visible' || window.KH_PASS) return;
   if (S) keepAwake();
   // uyku sonrası bağlantı sessizce kopmuş olabilir: aynı jetonla yeniden katıl, sunucu güncel durumu yollar
   const code = savedCode || urlCode; if (token && code) socket.emit('join', { code, token });
 });
-addEventListener('online', () => { const code = savedCode || urlCode; if (token && code) socket.emit('join', { code, token }); });
+addEventListener('online', () => { if (window.KH_PASS) return; const code = savedCode || urlCode; if (token && code) socket.emit('join', { code, token }); });
 socket.on('left', () => {
   store.del('kh_token'); store.del('kh_code');
   token = null; savedCode = null; S = null; urlCode = ''; lastPhaseKey = ''; prevAlive = new Map(); hanged = [];
@@ -629,7 +630,7 @@ function renderHome() {
           <button class="btn primary big" id="create">🕯️ Yeni oda kur</button>
           <div class="code-row"><input id="code" class="code-in" placeholder="KOD" maxlength="4" autocapitalize="characters" autocomplete="off"><button class="btn ghost" id="join">Katıl</button></div>`}
       </div>
-      <div class="home-foot"><a class="chip-btn" href="${window.KH_CARDS ? 'index.html' : 'kart.html'}${location.search}">${window.KH_CARDS ? '🎬 Animasyonlu mod' : '🃏 Kartlı mod'}</a><button class="chip-btn" id="tut">🎓 Öğretici</button><button class="chip-btn" id="rolesBtn">🎭 Roller</button><button class="chip-btn" id="howto">📖 Nasıl oynanır?</button><button class="chip-btn" id="snd">${muteLabel()}</button><button class="chip-btn" id="lite">${liteLabel()}</button></div>
+      <div class="home-foot"><a class="chip-btn" href="tek.html">📱 Tek telefon</a><a class="chip-btn" href="${window.KH_CARDS ? 'index.html' : 'kart.html'}${location.search}">${window.KH_CARDS ? '🎬 Animasyonlu mod' : '🃏 Kartlı mod'}</a><button class="chip-btn" id="tut">🎓 Öğretici</button><button class="chip-btn" id="rolesBtn">🎭 Roller</button><button class="chip-btn" id="howto">📖 Nasıl oynanır?</button><button class="chip-btn" id="snd">${muteLabel()}</button><button class="chip-btn" id="lite">${liteLabel()}</button></div>
     </section>`;
   const name = () => { const n = document.getElementById('name').value.trim(); store.set('kh_name', n); return n; };
   const c = document.getElementById('create');

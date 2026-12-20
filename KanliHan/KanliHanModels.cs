@@ -58,6 +58,7 @@ public class RoomSettings
 
 public class Room
 {
+    public string? LocalKey; // tek telefon modu: bütün oyuncular aynı cihazdan oynar (null = normal oda)
     public string Code = "";
     public string HostToken = "";
     public List<Player> Players = new();
