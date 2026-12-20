@@ -17,7 +17,7 @@ const ROLES = {
   kasap: ['🔪', 'Kasap', 'Kimsenin tarafında değilsin! Her gece birini öldürürsün (kurt adam ya da köylü fark etmez), kurt adamlar seni öldüremez. Ama her cinayette olay yerine adının baş harfi kalır. Son iki kişiden biri olursan tek başına kazanırsın.'],
   sarhos: ['🍺', 'Sarhoş', 'Kendini Kâhin sanırsın ama gördüğün sonuçlar rastgeledir! Kimse bilmiyor, sen bile.'],
   bekci: ['🔦', 'Bekçi', 'Bir evi gözleyip o gece oraya kimlerin geldiğini öğrenirsin. Oyun boyunca sadece 2 hakkın var. Ziyaretçi her zaman şüphelidir.'],
-  cadi: ['🧪', 'Cadı', 'Tek kullanımlık zehrin var: istediğin gece birini zehirleyip öldürebilirsin. Dikkatli kullan, hedefin masum olabilir.'],
+  cadi: ['🧪', 'Cadı', 'Tek kullanımlık zehrin var: istediğin gece birini zehirleyip öldürebilirsin. Tarafsızsın; son iki kişiden biri olursan tek başına kazanırsın.'],
   pehlivan: ['💪', 'Pehlivan', 'Kurt Adamlar sana ilk saldırdıklarında sağ çıkarsın. Bu zırh sadece bir kez işler, sonra sıradan biri olursun.'],
   rahip: ['🕯️', 'Rahip', 'Her gece (istediğin kadar) bir kişi seçip ROLÜNÜ tahmin edebilirsin: doğru bilirsen o ölür, yanlış bilirsen vicdan azabından sen ölürsün. Sadece Mühürcü seni engelleyebilir. Kurt adam ya da masum fark etmez, sadece rol bilgisi önemli. Emin olmadan kullanma.'],
   avukat: ['⚖️', 'Avukat', 'Tek hakkınla bir gece birini savunabilirsin: ertesi gün oylamada asılırsa kurtulur. Kendini de savunabilirsin.'],
@@ -56,6 +56,7 @@ const TIME_LABELS = { dayTime: ['☀️', 'Gündüz tartışma'], nightTime: ['�
 const WIN = {
   koy: ['🏆', 'KÖY KAZANDI', 'Han yeniden huzura kavuştu'],
   vampir: ['🐺', 'HAİNLER KAZANDI', 'Hanın son ışığı da söndü'],
+  cadi: ['🧪', 'CADI KAZANDI', 'Kazanı kaynatan sona kaldı'],
   soytari: ['🤡', 'SOYTARI KAZANDI', 'Herkesi parmağında oynattı'],
   kasap: ['🔪', 'KASAP KAZANDI', 'Geriye sadece kasap kaldı']
 };
@@ -259,12 +260,12 @@ function recordGame(s) {
   const key = 'kh_last_over'; if (store.get(key) === s.code + ':' + s.history.length) return; store.set(key, s.code + ':' + s.history.length);
   const me = s.players.find(p => p.id === s.you.id); if (!me || !me.role) return;
   const st = loadStats() || { games: 0, wins: 0, survived: 0, roles: {}, wolfWins: 0, villageWins: 0 };
-  const team = VAMP_ROLES.includes(me.role) ? 'vampir' : ['kasap', 'soytari'].includes(me.role) ? me.role : 'koy';
+  const team = VAMP_ROLES.includes(me.role) ? 'vampir' : ['kasap', 'soytari', 'cadi'].includes(me.role) ? me.role : 'koy';
   const won = team === s.winner || (s.extraWinners || []).some(x => x.name === me.name);
   st.games++; if (won) st.wins++; if (me.alive) st.survived++;
   st.roles[me.role] = (st.roles[me.role] || 0) + 1;
   if (won && team === 'vampir') st.wolfWins++; if (won && team === 'koy') st.villageWins++;
-  if (won && ['kasap', 'soytari', 'vebali', 'cellat'].includes(me.role)) st.neutralWins = (st.neutralWins || 0) + 1;
+  if (won && ['kasap', 'soytari', 'cadi', 'vebali', 'cellat'].includes(me.role) && !(me.role === 'cadi' && s.winner !== 'cadi')) st.neutralWins = (st.neutralWins || 0) + 1;
   const q = questState(), before = questList(q).map(([t, c, n]) => c >= n);
   q.dg++; q.wg++; if (won) { q.dw++; q.ww++; } if (!q.wr.includes(me.role)) q.wr.push(me.role);
   store.set('kh_quest', JSON.stringify(q));
@@ -302,14 +303,16 @@ function questHtml() {
   const q = questState();
   return `<h4>🎯 Görevler</h4><div class="rolelist">${questList(q).map(([t, c, n]) => `<div class="rli" style="opacity:${c >= n ? 1 : .6}"><span class="re">${c >= n ? '✅' : '🎯'}</span><div><b>${t}</b><p>${Math.min(c, n)}/${n}</p></div></div>`).join('')}</div>`;
 }
-const TAUNT = { vampir: ['Hepinizi tek tek yedim.', 'Kurt Adam bendim. Ve fark etmediniz bile.'], kasap: ['Ne köylüyüm ne kurt. Hepinizi doğradım.', 'Han sessiz. Çünkü kazanan benim.'], soytari: ['Beni astınız. Kazanan ben oldum.', 'Soytarı bendim. Hâlâ anlamadınız mı?'], cellat: ['Hedefim asıldı. Kazanan benim.', 'Cellat işini bitirdi.'], vebali: ['Hepinize bulaştırdım.', 'Vebalı bendim. Öksürmeye devam.'] };
+const TAUNT = {
+  cadi: ['Zehrim herkese yetti', 'Bir daha elimden bir şey içme'], vampir: ['Hepinizi tek tek yedim.', 'Kurt Adam bendim. Ve fark etmediniz bile.'], kasap: ['Ne köylüyüm ne kurt. Hepinizi doğradım.', 'Han sessiz. Çünkü kazanan benim.'], soytari: ['Beni astınız. Kazanan ben oldum.', 'Soytarı bendim. Hâlâ anlamadınız mı?'], cellat: ['Hedefim asıldı. Kazanan benim.', 'Cellat işini bitirdi.'], vebali: ['Hepinize bulaştırdım.', 'Vebalı bendim. Öksürmeye devam.'] };
 function myWin() {
   const me = S.players.find(p => p.id === S.you.id); if (!me || !me.role || S.phase !== 'over') return null;
-  const team = VAMP_ROLES.includes(me.role) ? 'vampir' : ['kasap', 'soytari'].includes(me.role) ? me.role : 'koy';
+  const team = VAMP_ROLES.includes(me.role) ? 'vampir' : ['kasap', 'soytari', 'cadi'].includes(me.role) ? me.role : 'koy';
   const ex = (S.extraWinners || []).find(x => x.name === me.name && (x.role !== 'cellat' || x.why === 'Hedefini astırdı'));
   let kind = null;
   if (team === 'vampir' && S.winner === 'vampir') kind = 'vampir';
   else if (team === 'kasap' && S.winner === 'kasap') kind = 'kasap';
+  else if (team === 'cadi' && S.winner === 'cadi') kind = 'cadi';
   else if (ex && ['soytari', 'vebali', 'cellat'].includes(ex.role)) kind = ex.role;
   return kind ? { me, kind } : null;
 }
@@ -392,7 +395,7 @@ function curtain(s) {
   else if (s.phase === 'over') {
     const w = WIN[s.winner] || ['🏁', 'OYUN BİTTİ', '']; ic = w[0]; t = w[1]; sub = w[2];
     const mine = s.players.find(p => p.id === s.you.id);
-    const team = mine && mine.role ? (VAMP_ROLES.includes(mine.role) ? 'vampir' : ['kasap', 'soytari'].includes(mine.role) ? mine.role : 'koy') : '';
+    const team = mine && mine.role ? (VAMP_ROLES.includes(mine.role) ? 'vampir' : ['kasap', 'soytari', 'cadi'].includes(mine.role) ? mine.role : 'koy') : '';
     sfx(team === s.winner ? 'win' : 'lose');
   } else if (s.phase === 'lobby') { ic = '🍺'; t = 'YENİ OYUN'; sub = 'Herkes masaya'; }
   else if (s.phase === 'intro') { ic = '🃏'; t = 'ROLÜN'; sub = 'Kimseye gösterme'; cls = 'lobby'; sfx('tap'); }

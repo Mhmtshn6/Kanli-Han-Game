@@ -70,7 +70,7 @@ public class KanliHanService
 
     // Herkese açık rol adı: gizli varyantlar asıllarıyla aynı görünür
     static string PubRole(string r) => r == "sinsi" ? "vampir" : r == "sarhos" ? "kahin" : r == "supheli" ? "koylu" : r;
-    static string TeamOf(Player p) => IsVamp(p) ? "vampir" : p.Role == "kasap" ? "kasap" : "koy";
+    static string TeamOf(Player p) => IsVamp(p) ? "vampir" : p.Role is "kasap" or "cadi" ? p.Role : "koy";
 
     // ---------- yardımcılar ----------
     static string Rid(int n = 6) => Convert.ToHexString(RandomNumberGenerator.GetBytes(n)).ToLowerInvariant();
@@ -862,9 +862,11 @@ public class KanliHanService
         var a = Alive(room);
         int v = a.Count(IsVamp); int o = a.Count - v;
         bool kasap = a.Any(p => p.Role == "kasap");
+        bool cadi = a.Any(p => p.Role == "cadi"); // tarafsız: kasap gibi sona kalırsa tek başına kazanır
         string? w = null;
         if (kasap && a.Count <= 2) w = "kasap";
-        else if (v == 0 && !kasap) w = "koy";
+        else if (cadi && a.Count <= 2) w = "cadi";
+        else if (v == 0 && !kasap && !cadi) w = "koy";
         else if (v > 0 && v >= o) w = "vampir";
         if (w == null) return false;
         ClearTimer(room);
