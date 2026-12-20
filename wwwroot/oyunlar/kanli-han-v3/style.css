@@ -447,3 +447,17 @@ body.cine-on .nlog { display: none; }
 .rs .dots-row i.on { background: #e9b949; }
 .rs-nav { display: flex; gap: 8px; width: 100%; }
 .rs-nav .btn { flex: 1; }
+
+/* kartlı mod */
+.cards .kgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; margin-top: 10px; pointer-events: auto; }
+.cards .kcard { min-width: 0; }
+.cards .kcard:disabled { opacity: .8; cursor: default; }
+.cards .kcard.can { border-color: #e9b949; }
+.cards .kcard.dead { opacity: .4; filter: grayscale(1); }
+.cards .kcard small { display: block; font-size: .7rem; color: #e9b949; overflow-wrap: anywhere; }
+.cards .mid { overflow-y: auto; min-height: 0; }
+.cards #list { display: none; }
+.fxs.flat canvas { display: none; }
+.fxs.flat { background: rgba(8, 5, 12, .96); }
+.fxs.flat .fxs-text, .fxs.flat .fxs-text span { animation: none; }
+.cards .nlog { display: none; }

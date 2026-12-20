@@ -30,6 +30,7 @@ public class Player
     public Plague? Plague;
     public bool SoyWon;
     public long LastQuick;
+    public bool Cards; // kartlı (animasyonsuz) görünüm
     public List<FxEvent> Fx = new(); // sadece bu oyuncunun göreceği ekran efektleri
 }
 

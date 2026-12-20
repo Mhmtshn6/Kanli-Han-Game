@@ -144,6 +144,7 @@ socket.on('left', () => {
   closeSheet(true); render();
 });
 socket.on('joined', ({ token: t, code }) => {
+  socket.emit('cards', { on: !!window.KH_CARDS });
   token = t; savedCode = code;
   store.set('kh_token', t); store.set('kh_code', code);
   history.replaceState(null, '', '?oda=' + code);
@@ -620,7 +621,7 @@ function renderHome() {
           <button class="btn primary big" id="create">🕯️ Yeni oda kur</button>
           <div class="code-row"><input id="code" class="code-in" placeholder="KOD" maxlength="4" autocapitalize="characters" autocomplete="off"><button class="btn ghost" id="join">Katıl</button></div>`}
       </div>
-      <div class="home-foot"><button class="chip-btn" id="tut">🎓 Öğretici</button><button class="chip-btn" id="rolesBtn">🎭 Roller</button><button class="chip-btn" id="howto">📖 Nasıl oynanır?</button><button class="chip-btn" id="snd">${muteLabel()}</button><button class="chip-btn" id="lite">${liteLabel()}</button></div>
+      <div class="home-foot"><a class="chip-btn" href="${window.KH_CARDS ? 'index.html' : 'kart.html'}${location.search}">${window.KH_CARDS ? '🎬 Animasyonlu mod' : '🃏 Kartlı mod'}</a><button class="chip-btn" id="tut">🎓 Öğretici</button><button class="chip-btn" id="rolesBtn">🎭 Roller</button><button class="chip-btn" id="howto">📖 Nasıl oynanır?</button><button class="chip-btn" id="snd">${muteLabel()}</button><button class="chip-btn" id="lite">${liteLabel()}</button></div>
     </section>`;
   const name = () => { const n = document.getElementById('name').value.trim(); store.set('kh_name', n); return n; };
   const c = document.getElementById('create');
@@ -816,8 +817,8 @@ function renderGame() {
       const guessSel = r === 'rahip' ? `<div class="chips">${Object.keys(S.roleCounts || {}).filter(k => ROLES[k]).map(k =>
         `<button class="chip ${guess === k ? 'on' : ''}" data-guess="${k}">${ROLES[k][0]} ${ROLES[k][1]}</button>`).join('')}</div>` : '';
       bottom = `<div class="act ${ni.vamp ? 'v' : ''}"><h2>${t}${ni.limited ? ` <span class="pill">✋ ${S.night.uses}</span>` : ''}</h2>
-        <div class="hint">${S.round === 1 ? hint + empty + ' ' : ''}<b>${r === 'mezarci' ? 'Bir mezara' : 'Bir eve'} dokun.</b></div>${guessSel}
-        <div class="row">${cardBtn}${listBtn}<button class="btn primary big ${ready ? 'glow' : ''} ${ni.vamp ? 'blood' : ''}" id="confirmNight" ${ready ? '' : 'disabled'}>${ready ? '✔️ ' + sel + (r === 'rahip' ? ' = ' + ROLES[guess][1] : '') : r === 'bilge' ? `İki ev seç (${picks.length}/2)` : r === 'rahip' ? 'Ev ve rol seç' : r === 'mezarci' ? 'Bir mezara dokun' : 'Bir eve dokun'}</button></div>
+        <div class="hint">${S.round === 1 ? hint + empty + ' ' : ''}<b>${window.KH_CARDS ? 'Bir isme dokun.' : (r === 'mezarci' ? 'Bir mezara' : 'Bir eve') + ' dokun.'}</b></div>${guessSel}
+        <div class="row">${cardBtn}${listBtn}<button class="btn primary big ${ready ? 'glow' : ''} ${ni.vamp ? 'blood' : ''}" id="confirmNight" ${ready ? '' : 'disabled'}>${ready ? '✔️ ' + sel + (r === 'rahip' ? ' = ' + ROLES[guess][1] : '') : r === 'bilge' ? `İki ev seç (${picks.length}/2)` : r === 'rahip' ? 'Ev ve rol seç' : r === 'mezarci' ? 'Bir mezara dokun' : (window.KH_CARDS ? 'Birini seç' : 'Bir eve dokun')}</button></div>
         ${sleepBtn}</div>`;
     }
   } else if (ph === 'day') {
@@ -843,8 +844,15 @@ function renderGame() {
     bottom = `<div class="row"><button class="btn ghost" id="replay">🎬 Tekrar</button><button class="btn ghost" id="summary">📜 Özet</button>${myWin() ? '<button class="btn primary" id="shareCard">😈 Rakipleri kudurt</button>' : ''}${y.isHost ? `<button class="btn primary big glow" id="again">🔁 Aynı arkadaşlarla yeni tur</button>` : ''}</div>
       ${y.isHost ? '' : `<div class="waiting">Kurucunun yeni oyun başlatması bekleniyor<span class="dots"><i>.</i><i>.</i><i>.</i></span></div>`}`;
   }
+  if (window.KH_CARDS && ph !== 'intro') mid += cardsHtml();
   $app.innerHTML = topBar(title, sub) + `<div class="mid">${mid}</div><footer class="bottom">${bottom}</footer>`;
   bindCommon(); bindGame();
+  document.querySelectorAll('[data-card]').forEach(b => b.onclick = () => pick(b.dataset.card));
+}
+
+// ---------- kartlı mod: 3D yerine isim kartları ----------
+function cardsHtml() {
+  return `<div class="kgrid">${sceneModel().players.map(p => `<button class="tok kcard ${p.sel ? 'sel' : ''} ${p.alive ? '' : 'dead'} ${p.pickable ? 'can' : ''}" ${p.pickable ? `data-card="${esc(p.id)}"` : 'disabled'}><span class="av" style="--h:${hue(p.name)}">${initial(p.name)}</span><span class="nm">${p.badge}${esc(p.name)}</span>${p.tag ? `<small>${esc(p.tag)}</small>` : ''}</button>`).join('')}</div>`;
 }
 
 // ---------- olaylar ----------
@@ -869,7 +877,7 @@ function bindGame() {
     else if (r === 'rahip') { if (selected && guess) { socket.emit('night', { target: selected, guess }); targets = [selected]; } }
     else if (selected) { socket.emit('night', { target: selected }); targets = [selected]; }
     if (targets) nightActs.set(S.you.id, { id: S.you.id, targets, role: r, follow: true });
-    toast('🌙 Hamlen kaydedildi. Gece biterken köyde göreceksin.');
+    toast(window.KH_CARDS ? '🌙 Hamlen kaydedildi.' : '🌙 Hamlen kaydedildi. Gece biterken köyde göreceksin.');
   });
   on('skipVote', () => { selected = selected === 'skip' ? null : 'skip'; sfx('pick'); render(); });
   on('castVote', () => { if (!selected) return; sfx('vote'); socket.emit('vote', { target: selected }); toast(selected === 'skip' ? '🤷 Çekimser oy verdin' : '🗳️ Oyun kaydedildi'); });

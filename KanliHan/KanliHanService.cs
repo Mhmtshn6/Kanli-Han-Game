@@ -315,7 +315,9 @@ public class KanliHanService
     // (saldıranlar, gözlemciler, koruyucular); kimin ne yaptığı süreden anlaşılmasın diye süre hep aynıdır.
     // Sunucu herkesin seçimini bildiği için kimseyi beklemez: istemciler kendi dilimlerini bu saate göre oynar.
     const int IntroSec = 12, ActSlots = 1;
-    static int SlotSec(Room r) => r.Tutorial ? 22 : 28;
+    // odadaki bütün gerçek oyuncular kartlıysa oynayacak animasyon yok: hamle aşaması kısa
+    static bool AllCards(Room r) { var h = r.Players.Where(p => !p.IsBot && p.Connected).ToList(); return h.Count > 0 && h.All(p => p.Cards); }
+    static int SlotSec(Room r) => AllCards(r) ? 5 : r.Tutorial ? 22 : 28;
     void BeginActing(Room room)
     {
         if (room.Phase != "night" || room.Night == null || room.Night.Acting) return;
@@ -1092,6 +1094,7 @@ public class KanliHanService
                     room.Quick.Add((p0.Id, p0.Name, k.Value)); if (room.Quick.Count > 30) room.Quick.RemoveAt(0);
                     PushRoom(room); return;
                 }
+                case "cards": p0.Cards = data.ValueKind == System.Text.Json.JsonValueKind.Object && data.TryGetProperty("on", out var on) && on.ValueKind == System.Text.Json.JsonValueKind.True; return;
                 case "look":
                 {
                     var lk = Str(data, "look");

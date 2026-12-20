@@ -529,6 +529,7 @@
     el.querySelector('.fxs-text b').textContent = title;
     el.querySelector('.fxs-text span').textContent = text;
     const S = {}; sc.init(S);
+    if (window.KH_CARDS) el.classList.add('flat'); // kartlı mod: çizim ve sarsıntı yok, sadece yazı
     const t0 = performance.now(); let last = t0, raf = 0;
     const lowFps = Q() === 'low';
     function loop(now) {
@@ -541,7 +542,7 @@
       try { sc.draw(S, (now - t0) / 1000, dt); } catch (e) {}
       if (shakeAmt > .5) { el.style.transform = `translate(${rnd(-shakeAmt, shakeAmt).toFixed(1)}px,${rnd(-shakeAmt, shakeAmt).toFixed(1)}px)`; shakeAmt *= Math.pow(.02, dt); } else if (el.style.transform) el.style.transform = '';
     }
-    raf = requestAnimationFrame(loop);
+    if (!window.KH_CARDS) raf = requestAnimationFrame(loop);
     const close = () => { if (!el.isConnected || el.classList.contains('out')) return; el.classList.add('out'); setTimeout(() => { cancelAnimationFrame(raf); el.remove(); onEnd && onEnd(); }, 280); };
     const born = performance.now(), hold = sc.k === 'info';
     el.onclick = () => { if (!hold || performance.now() - born > 900) close(); }; // yanlışlıkla hemen kapanmasın
@@ -572,7 +573,7 @@
     const rank = (f) => { const i = first.indexOf(f.type); return i < 0 ? 99 : i; };
     queue.push(...(acting ? fresh : fresh.sort((a, b) => rank(a) - rank(b))));
     let wait = 900;
-    if (acting) { // saldırı sahnesi, karakter hamleleri başladıktan biraz sonra başlasın
+    if (acting && !window.KH_CARDS) { // saldırı sahnesi, karakter hamleleri başladıktan biraz sonra başlasın
       const slotMs = (s.night.slotSec || 20) * 1000, start = (s.timerEnd || Date.now()) - slotMs * (s.night.slots || 1);
       wait = Math.max(900, start + 6000 - Date.now());
     }
