@@ -49,8 +49,9 @@ public class KanliHanService
     };
 
     static readonly HashSet<string> EasySet = new() { "hekim", "kahin", "bekci" };
-    static readonly HashSet<string> MidSet = new() { "hekim", "kahin", "bekci", "bilge", "muhtar", "rahip", "avukat", "gardiyan", "demirci" };
-    static HashSet<string>? Allowed(string mode) => mode == "easy" ? EasySet : mode == "mid" ? MidSet : null;
+    // erken erişimde açık roller (köylü ve kurt adam dışında); diğerleri kodda durur, güncellemeyle açılır
+    static readonly HashSet<string> OpenSet = new() { "hekim", "kahin", "bekci", "muhtar", "pehlivan", "cadi", "soytari", "sarhos", "sinsi" };
+    static HashSet<string>? Allowed(string mode) => mode == "easy" ? EasySet : OpenSet;
     record Special(string R, int Min, double W, string? Needs = null);
     static readonly Special[] Specials =
     {
@@ -60,11 +61,11 @@ public class KanliHanService
         new("gardiyan", 6, 1.5), new("muhurcu", 6, 1.5), new("mezarci", 5, 1.5), new("demirci", 5, 1.5),
         new("tellal", 6, 1.5), new("yagci", 5, 1.5), new("cellat", 7, 1.2), new("vebali", 8, 1.0)
     };
-    static readonly string[] CustomRoles =
+    static readonly string[] CustomRoles = new[]
     {
         "vampir", "sinsi", "hekim", "kahin", "bilge", "bekci", "cadi", "muhtar", "sarhos", "supheli", "soytari", "pehlivan",
         "rahip", "avukat", "gardiyan", "muhurcu", "mezarci", "demirci", "tellal", "yagci", "kasap", "cellat", "vebali"
-    };
+    }.Where(r => r == "vampir" || OpenSet.Contains(r)).ToArray();
     static readonly string[] SingleRoles = { "kasap", "cellat", "vebali" };
 
     // Herkese açık rol adı: gizli varyantlar asıllarıyla aynı görünür
@@ -1040,7 +1041,7 @@ public class KanliHanService
                     if (data.TryGetProperty("nightTime", out var a2)) s.NightTime = Secs(a2, 15, 300, s.NightTime);
                     if (data.TryGetProperty("extraTime", out var a3)) s.ExtraTime = Secs(a3, 15, 300, s.ExtraTime);
                     var rm = Str(data, "roleMode");
-                    if (rm == "easy" || rm == "mid" || rm == "adv" || rm == "custom") s.RoleMode = rm;
+                    if (rm == "easy" || rm == "adv" || rm == "custom") s.RoleMode = rm;
                     if (data.TryGetProperty("custom", out var cu) && cu.ValueKind == JsonValueKind.Object)
                     {
                         var c = new Dictionary<string, int>();

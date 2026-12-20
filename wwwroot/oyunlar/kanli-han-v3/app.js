@@ -38,10 +38,12 @@ const VAMP_ROLES = ['vampir', 'sinsi'];
 const SINGLE_ROLES = ['kasap', 'cellat', 'vebali'];
 const LIMITED = ['kahin', 'sarhos', 'bekci', 'bilge', 'cadi', 'avukat', 'gardiyan', 'muhurcu', 'mezarci', 'demirci', 'tellal', 'yagci'];
 const NO_SELF = ['kahin', 'sarhos', 'bekci', 'cadi', 'rahip', 'kasap', 'gardiyan', 'muhurcu', 'demirci', 'tellal', 'yagci', 'cellat', 'vebali'];
-const MODES = [['easy', '🌱 Kolay', 'Sadece temel roller: Köylü, Kurt Adam, Hekim, Kâhin, Bekçi. Yeni başlayanlar için.'], ['mid', '⚔️ Orta', 'Temel roller + kolay anlaşılan birkaç rol (Bilge, Muhtar, Rahip, Avukat, Gardiyan, Demirci).'], ['adv', '🎭 Gelişmiş', 'Tüm roller rastgele gelir. Oyunu bilenler için.'], ['custom', '🛠️ Özel', 'Hangi rolün kaç kişi olacağını sen seçersin.']];
+const MODES = [['easy', '🌱 Kolay', 'Sadece temel roller: Köylü, Kurt Adam, Hekim, Kâhin, Bekçi. Yeni başlayanlar için.'], ['adv', '🎭 Gelişmiş', 'Tüm roller rastgele gelir. Oyunu bilenler için.'], ['custom', '🛠️ Özel', 'Hangi rolün kaç kişi olacağını sen seçersin.']];
 const LEVEL = { koylu: 1, vampir: 1, hekim: 1, kahin: 1, bekci: 1, bilge: 2, muhtar: 2, rahip: 2, avukat: 2, gardiyan: 2, demirci: 2 };
 const BASIC = ['koylu', 'vampir', 'hekim', 'kahin', 'bekci'];
-const CUSTOM_ORDER = ['vampir', 'sinsi', 'hekim', 'kahin', 'bilge', 'bekci', 'cadi', 'muhtar', 'sarhos', 'supheli', 'soytari', 'pehlivan', 'rahip', 'avukat', 'gardiyan', 'muhurcu', 'mezarci', 'demirci', 'tellal', 'yagci', 'kasap', 'cellat', 'vebali'];
+// erken erişimde açık roller (sunucudaki OpenSet ile aynı)
+const OPEN = BASIC.concat(['muhtar', 'pehlivan', 'cadi', 'soytari', 'sarhos', 'sinsi']);
+const CUSTOM_ORDER = ['vampir', 'sinsi', 'hekim', 'kahin', 'bilge', 'bekci', 'cadi', 'muhtar', 'sarhos', 'supheli', 'soytari', 'pehlivan', 'rahip', 'avukat', 'gardiyan', 'muhurcu', 'mezarci', 'demirci', 'tellal', 'yagci', 'kasap', 'cellat', 'vebali'].filter(r => OPEN.includes(r));
 const TIME_OPTS = {
   dayTime: [[60, '1 dk'], [120, '2 dk'], [180, '3 dk'], [300, '5 dk'], [480, '8 dk'], [0, '∞']],
   nightTime: [[30, '30 sn'], [45, '45 sn'], [60, '1 dk'], [90, '1,5 dk'], [120, '2 dk'], [0, '∞']],
@@ -277,7 +279,7 @@ document.addEventListener('click', (e) => {
   socket.emit('quick', { k: +b.dataset.q }); sfx('tap'); vib(15); closeSheet();
 });
 const T = (t) => (window.KH_T ? window.KH_T(t) : t);
-function recMode(n) { return n <= 5 ? 'easy' : n <= 8 ? 'mid' : 'adv'; }
+function recMode(n) { return n <= 5 ? 'easy' : 'adv'; }
 function recHtml() {
   const r = recMode(S.players.length), md = MODES.find(m => m[0] === r);
   if (S.settings.roleMode === r) return '';
@@ -496,10 +498,10 @@ function pick(id) {
 // ---------- çizim ----------
 // ---------- rol tanıtımı: sayfa sayfa slayt (ana ekrandan) ----------
 let roleSlide = 0;
-const roleOrder = () => { const ks = Object.keys(ROLES); return [1, 2, 3].flatMap(l => ks.filter(k => (LEVEL[k] || 3) === l)); };
+const roleOrder = () => { return OPEN.slice(); };
 function roleSlideHtml() {
   const ks = roleOrder(), k = ks[roleSlide], r = ROLES[k], lv = LEVEL[k] || 3;
-  const lab = lv === 1 ? '🌱 Kolay' : lv === 2 ? '⚔️ Orta' : '🎭 Gelişmiş';
+  const lab = lv === 1 ? '🌱 Kolay' : '🎭 Gelişmiş';
   return `<div class="rs"><small><span>${roleSlide + 1}/${ks.length}</span> · <span>${lab}</span></small><div class="re">${r[0]}</div><h3>${r[1]}</h3><p>${esc(r[2])}</p>
     <div class="dots-row">${ks.map((_, i) => `<i class="${i === roleSlide ? 'on' : ''}"></i>`).join('')}</div>
     <div class="rs-nav"><button class="btn ghost" id="rsPrev">◀ Önceki</button><button class="btn primary" id="rsNext">Sonraki ▶</button></div>
@@ -968,7 +970,7 @@ function openMenu() {
   w.querySelector('#mLook').onclick = () => openSheet(lookHtml(), 'look');
   w.querySelector('#mStats').onclick = () => openSheet(statsHtml(), 'stats');
   const roleList = (keys, counts) => `<div class="rolelist">${keys.map(k => `<div class="rli ${VAMP_ROLES.includes(k) ? 'v' : ''}"><span class="re">${ROLES[k][0]}</span><div><b>${ROLES[k][1]}${counts && counts[k] > 1 ? ' ×' + counts[k] : ''}</b><p>${ROLES[k][2]}</p></div></div>`).join('')}</div>`;
-  w.querySelector('#mRoles').onclick = () => { const ks = Object.keys(ROLES); const grp = (l, t) => `<h4>${t}</h4>${roleList(ks.filter(k => (LEVEL[k] || 3) === l))}`; openSheet(`<h3>📚 Rol rehberi</h3>${grp(1, '🌱 Kolay · temel roller')}${grp(2, '⚔️ Orta')}${grp(3, '🎭 Gelişmiş')}<button class="btn ghost" data-close>Kapat</button>`, 'roles'); };
+  w.querySelector('#mRoles').onclick = () => { const ks = OPEN; const grp = (l, t) => `<h4>${t}</h4>${roleList(ks.filter(k => (LEVEL[k] || 3) === l))}`; openSheet(`<h3>📚 Rol rehberi</h3>${grp(1, '🌱 Kolay · temel roller')}<h4>🎭 Gelişmiş</h4>${roleList(ks.filter(k => !BASIC.includes(k)))}<button class="btn ghost" data-close>Kapat</button>`, 'roles'); };
   const g = w.querySelector('#mGame');
   if (g) g.onclick = () => openSheet(`<h3>🎭 Bu oyundaki roller</h3>${roleList(Object.keys(S.roleCounts).filter(k => ROLES[k]), S.roleCounts)}<p class="mute">Roller her oyun rastgele seçilir.</p><button class="btn ghost" data-close>Kapat</button>`, 'roles');
   w.querySelector('#mLeave').onclick = () => {
