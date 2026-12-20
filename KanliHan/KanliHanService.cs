@@ -50,7 +50,7 @@ public class KanliHanService
 
     static readonly HashSet<string> EasySet = new() { "hekim", "kahin", "bekci" };
     // erken erişimde açık roller (köylü ve kurt adam dışında); diğerleri kodda durur, güncellemeyle açılır
-    static readonly HashSet<string> OpenSet = new() { "hekim", "kahin", "bekci", "muhtar", "pehlivan", "cadi", "soytari", "sarhos", "sinsi" };
+    static readonly HashSet<string> OpenSet = new() { "hekim", "kahin", "bekci", "muhtar", "pehlivan", "cadi", "soytari", "sarhos", "sinsi", "kasap" };
     static HashSet<string>? Allowed(string mode) => mode == "easy" ? EasySet : OpenSet;
     record Special(string R, int Min, double W, string? Needs = null);
     static readonly Special[] Specials =

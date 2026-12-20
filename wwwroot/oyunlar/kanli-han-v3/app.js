@@ -42,7 +42,10 @@ const MODES = [['easy', '🌱 Kolay', 'Sadece temel roller: Köylü, Kurt Adam, 
 const LEVEL = { koylu: 1, vampir: 1, hekim: 1, kahin: 1, bekci: 1, bilge: 2, muhtar: 2, rahip: 2, avukat: 2, gardiyan: 2, demirci: 2 };
 const BASIC = ['koylu', 'vampir', 'hekim', 'kahin', 'bekci'];
 // erken erişimde açık roller (sunucudaki OpenSet ile aynı)
-const OPEN = BASIC.concat(['muhtar', 'pehlivan', 'cadi', 'soytari', 'sarhos', 'sinsi']);
+const OPEN = BASIC.concat(['muhtar', 'pehlivan', 'cadi', 'soytari', 'sarhos', 'sinsi', 'kasap']);
+// üç takım: hainler, tarafsızlar, köylüler
+const NEUTRAL = ['soytari', 'kasap', 'cadi', 'cellat', 'vebali'];
+const teamName = (k) => ['vampir', 'sinsi'].includes(k) ? '🗡️ Hainler' : NEUTRAL.includes(k) ? '🎭 Tarafsızlar' : '🏡 Köylüler';
 const CUSTOM_ORDER = ['vampir', 'sinsi', 'hekim', 'kahin', 'bilge', 'bekci', 'cadi', 'muhtar', 'sarhos', 'supheli', 'soytari', 'pehlivan', 'rahip', 'avukat', 'gardiyan', 'muhurcu', 'mezarci', 'demirci', 'tellal', 'yagci', 'kasap', 'cellat', 'vebali'].filter(r => OPEN.includes(r));
 const TIME_OPTS = {
   dayTime: [[60, '1 dk'], [120, '2 dk'], [180, '3 dk'], [300, '5 dk'], [480, '8 dk'], [0, '∞']],
@@ -52,7 +55,7 @@ const TIME_OPTS = {
 const TIME_LABELS = { dayTime: ['☀️', 'Gündüz tartışma'], nightTime: ['🌙', 'Gece süresi'], extraTime: ['⚖️', 'Beraberlikte ek süre'] };
 const WIN = {
   koy: ['🏆', 'KÖY KAZANDI', 'Han yeniden huzura kavuştu'],
-  vampir: ['🐺', 'KURT ADAMLAR KAZANDI', 'Hanın son ışığı da söndü'],
+  vampir: ['🐺', 'HAİNLER KAZANDI', 'Hanın son ışığı da söndü'],
   soytari: ['🤡', 'SOYTARI KAZANDI', 'Herkesi parmağında oynattı'],
   kasap: ['🔪', 'KASAP KAZANDI', 'Geriye sadece kasap kaldı']
 };
@@ -428,7 +431,7 @@ function roleExtra() {
 function roleSheet() { return roleCardBody() + `<button class="btn ghost" data-close>Kapat</button>`; }
 function roleCardBody() {
   const r = ROLES[S.you.role]; if (!r) return '';
-  return `<div class="flipcard ${VAMP_ROLES.includes(S.you.role) ? 'v' : ''}"><div class="fc-in"><div class="re">${r[0]}</div><div class="rn">${r[1]}</div><p>${esc(r[2])}</p>
+  return `<div class="flipcard ${VAMP_ROLES.includes(S.you.role) ? 'v' : ''}"><div class="fc-in"><div class="re">${r[0]}</div><div class="rn">${r[1]}</div><small>${teamName(S.you.role)}</small><p>${esc(r[2])}</p>
     ${roleExtra() ? `<div class="pills">${roleExtra().split('\n').map(l => `<span class="pill">${esc(l)}</span>`).join('')}</div>` : ''}</div></div>`;
 }
 
@@ -459,7 +462,7 @@ function sceneModel() {
     if (ph === 'vote' && y.alive) pickable = p.alive && !me && (!S.tieIds || S.tieIds.includes(p.id));
     if (role) tag = `${role[0]} ${role[1]}`;
     if (ph === 'night') {
-      if (partnerIds.includes(p.id)) tag = '🧛 sürüden';
+      if (partnerIds.includes(p.id)) tag = '🗡️ hain';
       if (ni && ni.r === 'hekim' && p.id === S.night.lastHealed) tag = 'dün korundu';
       if (packPicks[p.name]) { tag = '🐺 ' + packPicks[p.name].join(', '); mark = true; }
     }
@@ -502,7 +505,7 @@ const roleOrder = () => { return OPEN.slice(); };
 function roleSlideHtml() {
   const ks = roleOrder(), k = ks[roleSlide], r = ROLES[k], lv = LEVEL[k] || 3;
   const lab = lv === 1 ? '🌱 Kolay' : '🎭 Gelişmiş';
-  return `<div class="rs"><small><span>${roleSlide + 1}/${ks.length}</span> · <span>${lab}</span></small><div class="re">${r[0]}</div><h3>${r[1]}</h3><p>${esc(r[2])}</p>
+  return `<div class="rs"><small><span>${roleSlide + 1}/${ks.length}</span> · <span>${lab}</span> · <span>${teamName(k)}</span></small><div class="re">${r[0]}</div><h3>${r[1]}</h3><p>${esc(r[2])}</p>
     <div class="dots-row">${ks.map((_, i) => `<i class="${i === roleSlide ? 'on' : ''}"></i>`).join('')}</div>
     <div class="rs-nav"><button class="btn ghost" id="rsPrev">◀ Önceki</button><button class="btn primary" id="rsNext">Sonraki ▶</button></div>
     <button class="btn ghost" data-close>Kapat</button></div>`;
@@ -671,7 +674,7 @@ function rulesHtml() {
       <li><b>Gece</b> kamera köye çıkar. Herkes telefonuna bakar ve rolünün gerektirdiğini yapar: bir eve dokun, onayla. Yapacak işi olmayan da “Uyu”ya basar ki kimse belli olmasın.</li>
       <li><b>Gündüz</b> herkes hana döner. Telefonları bırakın, yüz yüze tartışın.</li>
       <li><b>Oylama</b>da masadaki birine dokunup oy ver. En çok oyu alan meydanda asılır. Beraberlikte ek süre ve tekrar oylama olur.</li>
-      <li>Köy tüm kurt adamları bulursa kazanır; kurt adamlar köylülere sayıca yetişirse onlar kazanır. Bağımsız rollerin kendi hedefleri var.</li>
+      <li>Köylüler tüm hainleri bulursa kazanır; hainler köylülere sayıca yetişirse onlar kazanır. Tarafsız rollerin kendi yolu var.</li>
     </ol>
     <p class="mute">Rol kartın masada önünde ters durur; görmek için ona dokun. 4-6 kişi: 1 kurt adam · 7-9: 2 · 10-12: 3.</p>
     <button class="btn ghost" data-close>Tamam</button>`;
@@ -970,7 +973,7 @@ function openMenu() {
   w.querySelector('#mLook').onclick = () => openSheet(lookHtml(), 'look');
   w.querySelector('#mStats').onclick = () => openSheet(statsHtml(), 'stats');
   const roleList = (keys, counts) => `<div class="rolelist">${keys.map(k => `<div class="rli ${VAMP_ROLES.includes(k) ? 'v' : ''}"><span class="re">${ROLES[k][0]}</span><div><b>${ROLES[k][1]}${counts && counts[k] > 1 ? ' ×' + counts[k] : ''}</b><p>${ROLES[k][2]}</p></div></div>`).join('')}</div>`;
-  w.querySelector('#mRoles').onclick = () => { const ks = OPEN; const grp = (l, t) => `<h4>${t}</h4>${roleList(ks.filter(k => (LEVEL[k] || 3) === l))}`; openSheet(`<h3>📚 Rol rehberi</h3>${grp(1, '🌱 Kolay · temel roller')}<h4>🎭 Gelişmiş</h4>${roleList(ks.filter(k => !BASIC.includes(k)))}<button class="btn ghost" data-close>Kapat</button>`, 'roles'); };
+  w.querySelector('#mRoles').onclick = () => { const ks = OPEN; openSheet(`<h3>📚 Rol rehberi</h3>${['vampir', 'soytari', 'koylu'].map(t => `<h4>${teamName(t)}</h4>${roleList(ks.filter(k => teamName(k) === teamName(t)))}`).join('')}<button class="btn ghost" data-close>Kapat</button>`, 'roles'); };
   const g = w.querySelector('#mGame');
   if (g) g.onclick = () => openSheet(`<h3>🎭 Bu oyundaki roller</h3>${roleList(Object.keys(S.roleCounts).filter(k => ROLES[k]), S.roleCounts)}<p class="mute">Roller her oyun rastgele seçilir.</p><button class="btn ghost" data-close>Kapat</button>`, 'roles');
   w.querySelector('#mLeave').onclick = () => {
