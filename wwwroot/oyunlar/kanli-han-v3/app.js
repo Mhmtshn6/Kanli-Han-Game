@@ -127,6 +127,7 @@ else document.body.classList.add('no3d');
 // ---------- bağlantı ----------
 socket.on('connect', () => {
   if (window.KH_PASS) return; // tek telefon modunu tek.js yönetir
+  if (runAuto()) return;
   const code = urlCode || savedCode;
   if (token && code && (!urlCode || urlCode === savedCode)) socket.emit('join', { code, token });
   else if (!S) render();
@@ -630,11 +631,11 @@ function renderHome() {
           <button class="btn primary big" id="create">🕯️ Yeni oda kur</button>
           <div class="code-row"><input id="code" class="code-in" placeholder="KOD" maxlength="4" autocapitalize="characters" autocomplete="off"><button class="btn ghost" id="join">Katıl</button></div>`}
       </div>
-      <div class="home-foot"><a class="chip-btn" href="tek.html">📱 Tek telefon</a><a class="chip-btn" href="${window.KH_CARDS ? 'index.html' : 'kart.html'}${location.search}">${window.KH_CARDS ? '🎬 Animasyonlu mod' : '🃏 Kartlı mod'}</a><button class="chip-btn" id="tut">🎓 Öğretici</button><button class="chip-btn" id="rolesBtn">🎭 Roller</button><button class="chip-btn" id="howto">📖 Nasıl oynanır?</button><button class="chip-btn" id="snd">${muteLabel()}</button><button class="chip-btn" id="lite">${liteLabel()}</button></div>
+      <div class="home-foot"><button class="chip-btn" id="tut">🎓 Öğretici</button><button class="chip-btn" id="rolesBtn">🎭 Roller</button><button class="chip-btn" id="howto">📖 Nasıl oynanır?</button><button class="chip-btn" id="snd">${muteLabel()}</button><button class="chip-btn" id="lite">${liteLabel()}</button></div>
     </section>`;
   const name = () => { const n = document.getElementById('name').value.trim(); store.set('kh_name', n); return n; };
   const c = document.getElementById('create');
-  if (c) c.onclick = () => { if (!name()) return nudge('name', 'Önce bir isim yaz.'); if (!store.get('kh_tut')) return socket.emit('tutorial', { name: name() }); socket.emit('create', { name: name(), token: undefined }); };
+  if (c) c.onclick = () => { const nm = name(); if (!nm) return nudge('name', 'Önce bir isim yaz.'); chooseView(['3d', 'cards', 'local'], () => doCreate(nm), { act: 'create', name: nm }); };
   const tb = document.getElementById('tut'); if (tb) tb.onclick = () => { if (!name()) return nudge('name', 'Önce bir isim yaz.'); socket.emit('tutorial', { name: name() }); };
   const doJoin = () => {
     const code = (urlCode || document.getElementById('code').value.trim()).toUpperCase();
@@ -642,7 +643,12 @@ function renderHome() {
     if (code.length !== 4) return nudge('code', 'Oda kodu 4 harf.');
     socket.emit('join', { code, name: name(), token: (code === savedCode ? token : undefined) });
   };
-  document.getElementById('join').onclick = doJoin;
+  document.getElementById('join').onclick = () => {
+    const code = (urlCode || document.getElementById('code').value.trim()).toUpperCase(), nm = name();
+    if (!nm) return nudge('name', 'Önce bir isim yaz.');
+    if (code.length !== 4) return nudge('code', 'Oda kodu 4 harf.');
+    chooseView(['3d', 'cards'], doJoin, { act: 'join', name: nm, code });
+  };
   const ci = document.getElementById('code');
   if (ci) { ci.oninput = () => { ci.value = ci.value.toUpperCase().replace(/[^A-ZÇĞİÖŞÜ]/g, ''); }; ci.onkeydown = (e) => { if (e.key === 'Enter') doJoin(); }; }
   const other = document.getElementById('other');
@@ -650,6 +656,28 @@ function renderHome() {
   document.getElementById('howto').onclick = () => openSheet(rulesHtml(), 'rules');
   document.getElementById('rolesBtn').onclick = () => { sfx('tap'); openRoleSlides(); };
   bindToggles();
+}
+// ---------- oynama biçimi: animasyonlu, kartlı ya da tek telefon ----------
+const VIEWS = { '3d': ['🎬 Animasyonlu mod', 'Köyü 3B görürsün, karakterler yürür.', 'index.html'], cards: ['🃏 Kartlı mod', 'Animasyon yok, isim kartlarına dokunursun. Hafif ve hızlı.', 'kart.html'], local: ['📱 Tek telefon', 'Herkes aynı telefonda oynar, telefon elden ele geçer.', 'tek.html'] };
+function doCreate(nm) { if (!store.get('kh_tut')) return socket.emit('tutorial', { name: nm }); socket.emit('create', { name: nm, token: undefined }); }
+function chooseView(opts, then, auto) {
+  const here = window.KH_CARDS ? 'cards' : '3d', last = store.get('kh_view') || here;
+  openSheet(`<h3>Nasıl oynayacaksınız?</h3><div class="vchoice">${opts.map(k => `<button class="btn ${k === last ? 'primary' : 'ghost'}" data-view="${k}"><b>${VIEWS[k][0]}</b><small>${VIEWS[k][1]}</small></button>`).join('')}</div><button class="btn ghost" data-close>Kapat</button>`, 'view');
+  document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => {
+    const k = b.dataset.view; sfx('tap'); if (k !== 'local') store.set('kh_view', k);
+    if (k === here) { closeSheet(true); return then(); }
+    if (k !== 'local') store.set('kh_auto', JSON.stringify(auto)); // diğer sayfa açılınca aynı işlemi kendisi yapar
+    location.href = VIEWS[k][2] + (k !== 'local' && urlCode ? '?oda=' + urlCode : '');
+  });
+}
+function runAuto() { // başka görünümden yönlendirildiysek seçilen işlemi şimdi yap
+  const raw = store.get('kh_auto'); if (!raw) return false; store.del('kh_auto');
+  let a; try { a = JSON.parse(raw); } catch (e) { return false; }
+  if (!a || !a.name) return false;
+  if (a.act === 'create') doCreate(a.name);
+  else if (a.act === 'join' && a.code) socket.emit('join', { code: a.code, name: a.name, token: (a.code === savedCode ? token : undefined) });
+  else return false;
+  return true;
 }
 function nudge(id, msg) {
   const e = document.getElementById(id); toast(msg);

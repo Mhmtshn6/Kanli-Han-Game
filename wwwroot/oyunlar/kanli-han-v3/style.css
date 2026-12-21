@@ -462,6 +462,9 @@ body.cine-on .nlog { display: none; }
 .fxs.flat .fxs-text, .fxs.flat .fxs-text span { animation: none; }
 .cards .nlog { display: none; }
 
+.vchoice { display: flex; flex-direction: column; gap: 10px; margin: 12px 0; }
+.vchoice .btn { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 14px; }
+.vchoice small { font-weight: 400; opacity: .8; white-space: normal; }
 /* tek telefon modu */
 #pass { position: fixed; inset: 0; z-index: 35; background: radial-gradient(circle at 50% 30%, #2a1020, #0b0710 70%); overflow-y: auto; }
 #pass[hidden] { display: none; }
