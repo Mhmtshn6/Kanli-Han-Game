@@ -479,3 +479,24 @@ body.cine-on .nlog { display: none; }
 .pass-roles > div > span { flex: 1; }
 .pass-line { margin: 0; padding: 8px 10px; border-radius: 10px; background: rgba(255, 255, 255, .07); }
 .pass-in .btn { flex: 0 0 auto; text-decoration: none; color: #f2eee8; display: block; }
+
+/* cila: yeni ekranlar (oynama biçimi, kartlı mod, tek telefon) */
+.vchoice .btn, .kcard, .pass-in .btn, .pass-names .chip, .pass-roles .chip { min-height: 44px; touch-action: manipulation; }
+.vchoice .btn b { font-size: 1.05rem; }
+.vchoice .btn small { font-size: .82rem; line-height: 1.35; }
+.kcard { transition: transform .15s cubic-bezier(.22, 1, .36, 1), border-color .15s, background .15s; }
+.cards .kcard.can:active { transform: scale(.96); }
+.cards .kcard.sel { border-color: var(--gold, #e9b949); background: rgba(233, 185, 73, .16); box-shadow: 0 6px 18px rgba(0, 0, 0, .45); }
+.cards .kcard .nm { overflow-wrap: anywhere; line-height: 1.2; }
+.vchoice .btn:focus-visible, .kcard:focus-visible, .pass-in .btn:focus-visible, .pass-in input:focus-visible, .pass-in .chip:focus-visible { outline: 2px solid var(--gold, #e9b949); outline-offset: 2px; }
+.pass-in { padding-bottom: calc(24px + env(safe-area-inset-bottom)); padding-top: calc(24px + env(safe-area-inset-top)); }
+.pass-in h2 { text-wrap: balance; overflow-wrap: anywhere; }
+.pass-in .mute { max-width: 32ch; margin-inline: auto; }
+.pass-line { text-align: left; line-height: 1.4; }
+.pass-names li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 10px; border-radius: 10px; background: rgba(255, 255, 255, .05); }
+.pass-names { list-style: none; counter-reset: s; }
+.pass-names li::before { counter-increment: s; content: counter(s) "."; opacity: .6; width: 1.6em; }
+.pass-names li span { flex: 1; margin: 0; }
+@media (prefers-reduced-motion: reduce) { .kcard { transition: none; } }
+.pass-in .seg { display: grid; grid-template-columns: repeat(3, 1fr); }
+.pass-in .seg button { min-width: 0; padding-inline: 4px; font-size: .9rem; }
