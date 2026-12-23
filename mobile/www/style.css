@@ -447,3 +447,56 @@ body.cine-on .nlog { display: none; }
 .rs .dots-row i.on { background: #e9b949; }
 .rs-nav { display: flex; gap: 8px; width: 100%; }
 .rs-nav .btn { flex: 1; }
+
+/* kartlı mod */
+.cards .kgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; margin-top: 10px; pointer-events: auto; }
+.cards .kcard { min-width: 0; }
+.cards .kcard:disabled { opacity: .8; cursor: default; }
+.cards .kcard.can { border-color: #e9b949; }
+.cards .kcard.dead { opacity: .4; filter: grayscale(1); }
+.cards .kcard small { display: block; font-size: .7rem; color: #e9b949; overflow-wrap: anywhere; }
+.cards .mid { overflow-y: auto; min-height: 0; }
+.cards #list { display: none; }
+.fxs.flat canvas { display: none; }
+.fxs.flat { background: rgba(8, 5, 12, .96); }
+.fxs.flat .fxs-text, .fxs.flat .fxs-text span { animation: none; }
+.cards .nlog { display: none; }
+
+.vchoice { display: flex; flex-direction: column; gap: 10px; margin: 12px 0; }
+.vchoice .btn { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 14px; }
+.vchoice small { font-weight: 400; opacity: .8; white-space: normal; }
+/* tek telefon modu */
+#pass { position: fixed; inset: 0; z-index: 35; background: radial-gradient(circle at 50% 30%, #2a1020, #0b0710 70%); overflow-y: auto; }
+#pass[hidden] { display: none; }
+.pass-in { max-width: 420px; margin: 0 auto; min-height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 24px 18px; text-align: center; }
+.pass-in .re { font-size: 3.2rem; }
+.pass-in h2 { margin: 0; font-size: 2rem; }
+.pass-names { margin: 0; padding: 0; list-style-position: inside; text-align: left; display: flex; flex-direction: column; gap: 6px; }
+.pass-names li span { margin-right: 10px; }
+.pass-add { display: flex; gap: 8px; }
+.pass-add input { flex: 1; min-width: 0; }
+.pass-roles > div { display: flex; align-items: center; gap: 8px; margin: 4px 0; text-align: left; }
+.pass-roles > div > span { flex: 1; }
+.pass-line { margin: 0; padding: 8px 10px; border-radius: 10px; background: rgba(255, 255, 255, .07); }
+.pass-in .btn { flex: 0 0 auto; text-decoration: none; color: #f2eee8; display: block; }
+
+/* cila: yeni ekranlar (oynama biçimi, kartlı mod, tek telefon) */
+.vchoice .btn, .kcard, .pass-in .btn, .pass-names .chip, .pass-roles .chip { min-height: 44px; touch-action: manipulation; }
+.vchoice .btn b { font-size: 1.05rem; }
+.vchoice .btn small { font-size: .82rem; line-height: 1.35; }
+.kcard { transition: transform .15s cubic-bezier(.22, 1, .36, 1), border-color .15s, background .15s; }
+.cards .kcard.can:active { transform: scale(.96); }
+.cards .kcard.sel { border-color: var(--gold, #e9b949); background: rgba(233, 185, 73, .16); box-shadow: 0 6px 18px rgba(0, 0, 0, .45); }
+.cards .kcard .nm { overflow-wrap: anywhere; line-height: 1.2; }
+.vchoice .btn:focus-visible, .kcard:focus-visible, .pass-in .btn:focus-visible, .pass-in input:focus-visible, .pass-in .chip:focus-visible { outline: 2px solid var(--gold, #e9b949); outline-offset: 2px; }
+.pass-in { padding-bottom: calc(24px + env(safe-area-inset-bottom)); padding-top: calc(24px + env(safe-area-inset-top)); }
+.pass-in h2 { text-wrap: balance; overflow-wrap: anywhere; }
+.pass-in .mute { max-width: 32ch; margin-inline: auto; }
+.pass-line { text-align: left; line-height: 1.4; }
+.pass-names li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 10px; border-radius: 10px; background: rgba(255, 255, 255, .05); }
+.pass-names { list-style: none; counter-reset: s; }
+.pass-names li::before { counter-increment: s; content: counter(s) "."; opacity: .6; width: 1.6em; }
+.pass-names li span { flex: 1; margin: 0; }
+@media (prefers-reduced-motion: reduce) { .kcard { transition: none; } }
+.pass-in .seg { display: grid; grid-template-columns: repeat(3, 1fr); }
+.pass-in .seg button { min-width: 0; padding-inline: 4px; font-size: .9rem; }

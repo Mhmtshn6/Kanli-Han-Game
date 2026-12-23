@@ -17,7 +17,7 @@ const ROLES = {
   kasap: ['🔪', 'Kasap', 'Kimsenin tarafında değilsin! Her gece birini öldürürsün (kurt adam ya da köylü fark etmez), kurt adamlar seni öldüremez. Ama her cinayette olay yerine adının baş harfi kalır. Son iki kişiden biri olursan tek başına kazanırsın.'],
   sarhos: ['🍺', 'Sarhoş', 'Kendini Kâhin sanırsın ama gördüğün sonuçlar rastgeledir! Kimse bilmiyor, sen bile.'],
   bekci: ['🔦', 'Bekçi', 'Bir evi gözleyip o gece oraya kimlerin geldiğini öğrenirsin. Oyun boyunca sadece 2 hakkın var. Ziyaretçi her zaman şüphelidir.'],
-  cadi: ['🧪', 'Cadı', 'Tek kullanımlık zehrin var: istediğin gece birini zehirleyip öldürebilirsin. Dikkatli kullan, hedefin masum olabilir.'],
+  cadi: ['🧪', 'Cadı', 'Tek kullanımlık zehrin var: istediğin gece birini zehirleyip öldürebilirsin. Tarafsızsın; son iki kişiden biri olursan tek başına kazanırsın.'],
   pehlivan: ['💪', 'Pehlivan', 'Kurt Adamlar sana ilk saldırdıklarında sağ çıkarsın. Bu zırh sadece bir kez işler, sonra sıradan biri olursun.'],
   rahip: ['🕯️', 'Rahip', 'Her gece (istediğin kadar) bir kişi seçip ROLÜNÜ tahmin edebilirsin: doğru bilirsen o ölür, yanlış bilirsen vicdan azabından sen ölürsün. Sadece Mühürcü seni engelleyebilir. Kurt adam ya da masum fark etmez, sadece rol bilgisi önemli. Emin olmadan kullanma.'],
   avukat: ['⚖️', 'Avukat', 'Tek hakkınla bir gece birini savunabilirsin: ertesi gün oylamada asılırsa kurtulur. Kendini de savunabilirsin.'],
@@ -38,10 +38,15 @@ const VAMP_ROLES = ['vampir', 'sinsi'];
 const SINGLE_ROLES = ['kasap', 'cellat', 'vebali'];
 const LIMITED = ['kahin', 'sarhos', 'bekci', 'bilge', 'cadi', 'avukat', 'gardiyan', 'muhurcu', 'mezarci', 'demirci', 'tellal', 'yagci'];
 const NO_SELF = ['kahin', 'sarhos', 'bekci', 'cadi', 'rahip', 'kasap', 'gardiyan', 'muhurcu', 'demirci', 'tellal', 'yagci', 'cellat', 'vebali'];
-const MODES = [['easy', '🌱 Kolay', 'Sadece temel roller: Köylü, Kurt Adam, Hekim, Kâhin, Bekçi. Yeni başlayanlar için.'], ['mid', '⚔️ Orta', 'Temel roller + kolay anlaşılan birkaç rol (Bilge, Muhtar, Rahip, Avukat, Gardiyan, Demirci).'], ['adv', '🎭 Gelişmiş', 'Tüm roller rastgele gelir. Oyunu bilenler için.'], ['custom', '🛠️ Özel', 'Hangi rolün kaç kişi olacağını sen seçersin.']];
+const MODES = [['easy', '🌱 Kolay', 'Sadece temel roller: Köylü, Kurt Adam, Hekim, Kâhin, Bekçi. Yeni başlayanlar için.'], ['adv', '🎭 Gelişmiş', 'Tüm roller rastgele gelir. Oyunu bilenler için.'], ['custom', '🛠️ Özel', 'Hangi rolün kaç kişi olacağını sen seçersin.']];
 const LEVEL = { koylu: 1, vampir: 1, hekim: 1, kahin: 1, bekci: 1, bilge: 2, muhtar: 2, rahip: 2, avukat: 2, gardiyan: 2, demirci: 2 };
 const BASIC = ['koylu', 'vampir', 'hekim', 'kahin', 'bekci'];
-const CUSTOM_ORDER = ['vampir', 'sinsi', 'hekim', 'kahin', 'bilge', 'bekci', 'cadi', 'muhtar', 'sarhos', 'supheli', 'soytari', 'pehlivan', 'rahip', 'avukat', 'gardiyan', 'muhurcu', 'mezarci', 'demirci', 'tellal', 'yagci', 'kasap', 'cellat', 'vebali'];
+// erken erişimde açık roller (sunucudaki OpenSet ile aynı)
+const OPEN = BASIC.concat(['muhtar', 'pehlivan', 'cadi', 'soytari', 'sarhos', 'sinsi', 'kasap']);
+// üç takım: hainler, tarafsızlar, köylüler
+const NEUTRAL = ['soytari', 'kasap', 'cadi', 'cellat', 'vebali'];
+const teamName = (k) => ['vampir', 'sinsi'].includes(k) ? '🗡️ Hainler' : NEUTRAL.includes(k) ? '🎭 Tarafsızlar' : '🏡 Köylüler';
+const CUSTOM_ORDER = ['vampir', 'sinsi', 'hekim', 'kahin', 'bilge', 'bekci', 'cadi', 'muhtar', 'sarhos', 'supheli', 'soytari', 'pehlivan', 'rahip', 'avukat', 'gardiyan', 'muhurcu', 'mezarci', 'demirci', 'tellal', 'yagci', 'kasap', 'cellat', 'vebali'].filter(r => OPEN.includes(r));
 const TIME_OPTS = {
   dayTime: [[60, '1 dk'], [120, '2 dk'], [180, '3 dk'], [300, '5 dk'], [480, '8 dk'], [0, '∞']],
   nightTime: [[30, '30 sn'], [45, '45 sn'], [60, '1 dk'], [90, '1,5 dk'], [120, '2 dk'], [0, '∞']],
@@ -50,7 +55,8 @@ const TIME_OPTS = {
 const TIME_LABELS = { dayTime: ['☀️', 'Gündüz tartışma'], nightTime: ['🌙', 'Gece süresi'], extraTime: ['⚖️', 'Beraberlikte ek süre'] };
 const WIN = {
   koy: ['🏆', 'KÖY KAZANDI', 'Han yeniden huzura kavuştu'],
-  vampir: ['🐺', 'KURT ADAMLAR KAZANDI', 'Hanın son ışığı da söndü'],
+  vampir: ['🐺', 'HAİNLER KAZANDI', 'Hanın son ışığı da söndü'],
+  cadi: ['🧪', 'CADI KAZANDI', 'Kazanı kaynatan sona kaldı'],
   soytari: ['🤡', 'SOYTARI KAZANDI', 'Herkesi parmağında oynattı'],
   kasap: ['🔪', 'KASAP KAZANDI', 'Geriye sadece kasap kaldı']
 };
@@ -93,7 +99,7 @@ let toastT = null;
 function toast(m) {
   const t = document.getElementById('toast');
   t.textContent = m; t.classList.remove('on'); void t.offsetWidth; t.classList.add('on');
-  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2400);
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), Math.max(3500, String(m).length * 90));
 }
 
 // ---------- durum ----------
@@ -120,6 +126,8 @@ else document.body.classList.add('no3d');
 
 // ---------- bağlantı ----------
 socket.on('connect', () => {
+  if (window.KH_PASS) return; // tek telefon modunu tek.js yönetir
+  if (runAuto()) return;
   const code = urlCode || savedCode;
   if (token && code && (!urlCode || urlCode === savedCode)) socket.emit('join', { code, token });
   else if (!S) render();
@@ -131,12 +139,12 @@ socket.on('err', (m) => {
 let wakeLock = null;
 async function keepAwake() { try { wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {} }
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState !== 'visible') return;
+  if (document.visibilityState !== 'visible' || window.KH_PASS) return;
   if (S) keepAwake();
   // uyku sonrası bağlantı sessizce kopmuş olabilir: aynı jetonla yeniden katıl, sunucu güncel durumu yollar
   const code = savedCode || urlCode; if (token && code) socket.emit('join', { code, token });
 });
-addEventListener('online', () => { const code = savedCode || urlCode; if (token && code) socket.emit('join', { code, token }); });
+addEventListener('online', () => { if (window.KH_PASS) return; const code = savedCode || urlCode; if (token && code) socket.emit('join', { code, token }); });
 socket.on('left', () => {
   store.del('kh_token'); store.del('kh_code');
   token = null; savedCode = null; S = null; urlCode = ''; lastPhaseKey = ''; prevAlive = new Map(); hanged = [];
@@ -144,6 +152,7 @@ socket.on('left', () => {
   closeSheet(true); render();
 });
 socket.on('joined', ({ token: t, code }) => {
+  socket.emit('cards', { on: !!window.KH_CARDS });
   token = t; savedCode = code;
   store.set('kh_token', t); store.set('kh_code', code);
   history.replaceState(null, '', '?oda=' + code);
@@ -170,7 +179,7 @@ function playNightActs(ns) {
   let end = 0;
   const slotSec = (ns && ns.night && ns.night.slotSec) || 15, total = slotSec * ((ns && ns.night && ns.night.slots) || 3);
   const t0 = ns && ns.timerEnd ? ns.timerEnd - total * 1000 : Date.now();
-  for (const a of nightActs.values()) { const delay = Math.max(0, (t0 + SLOT_OF[NIGHT_TIER(a.role)] * slotSec * 1000 - Date.now()) / 1000); const d = Scene3D.act(Object.assign({ delay }, a)); if (d) end = Math.max(end, d); }
+  for (const a of nightActs.values()) { const delay = Math.max(0, (t0 + SLOT_OF[NIGHT_TIER(a.role)] * slotSec * 1000 - Date.now()) / 1000); const d = Scene3D.act(Object.assign({ delay, max: slotSec - 2 }, a)); if (d) end = Math.max(end, d); }
   nightActs = new Map();
   return end;
 }
@@ -203,7 +212,7 @@ function onState(s) {
     if (!first) { curtain(s); vib(s.phase === 'vote' || s.phase === 'over' ? [150, 80, 150] : 200); }
     if (s.phase !== 'lobby' && !wakeLock) keepAwake();
     annOpen = (s.phase === 'day' || s.phase === 'over') && (s.announce || []).length > 0;
-    clearTimeout(annTimer); if (annOpen) annTimer = setTimeout(() => { annOpen = false; S && renderUI(); }, 14000);
+
     // sinematikler: asılan kişi darağacına yürür; vicdan azabından ölen Rahip sabah meydanda diz çöker
     if (!first && has3D) {
       const lyn = was === 'vote' && (s.phase === 'night' || s.phase === 'over') ? s.players.filter(p => justDied.has(p.id)).map(p => p.name) : [];
@@ -253,12 +262,12 @@ function recordGame(s) {
   const key = 'kh_last_over'; if (store.get(key) === s.code + ':' + s.history.length) return; store.set(key, s.code + ':' + s.history.length);
   const me = s.players.find(p => p.id === s.you.id); if (!me || !me.role) return;
   const st = loadStats() || { games: 0, wins: 0, survived: 0, roles: {}, wolfWins: 0, villageWins: 0 };
-  const team = VAMP_ROLES.includes(me.role) ? 'vampir' : ['kasap', 'soytari'].includes(me.role) ? me.role : 'koy';
+  const team = VAMP_ROLES.includes(me.role) ? 'vampir' : ['kasap', 'soytari', 'cadi'].includes(me.role) ? me.role : 'koy';
   const won = team === s.winner || (s.extraWinners || []).some(x => x.name === me.name);
   st.games++; if (won) st.wins++; if (me.alive) st.survived++;
   st.roles[me.role] = (st.roles[me.role] || 0) + 1;
   if (won && team === 'vampir') st.wolfWins++; if (won && team === 'koy') st.villageWins++;
-  if (won && ['kasap', 'soytari', 'vebali', 'cellat'].includes(me.role)) st.neutralWins = (st.neutralWins || 0) + 1;
+  if (won && ['kasap', 'soytari', 'cadi', 'vebali', 'cellat'].includes(me.role) && !(me.role === 'cadi' && s.winner !== 'cadi')) st.neutralWins = (st.neutralWins || 0) + 1;
   const q = questState(), before = questList(q).map(([t, c, n]) => c >= n);
   q.dg++; q.wg++; if (won) { q.dw++; q.ww++; } if (!q.wr.includes(me.role)) q.wr.push(me.role);
   store.set('kh_quest', JSON.stringify(q));
@@ -276,7 +285,7 @@ document.addEventListener('click', (e) => {
   socket.emit('quick', { k: +b.dataset.q }); sfx('tap'); vib(15); closeSheet();
 });
 const T = (t) => (window.KH_T ? window.KH_T(t) : t);
-function recMode(n) { return n <= 5 ? 'easy' : n <= 8 ? 'mid' : 'adv'; }
+function recMode(n) { return n <= 5 ? 'easy' : 'adv'; }
 function recHtml() {
   const r = recMode(S.players.length), md = MODES.find(m => m[0] === r);
   if (S.settings.roleMode === r) return '';
@@ -296,14 +305,16 @@ function questHtml() {
   const q = questState();
   return `<h4>🎯 Görevler</h4><div class="rolelist">${questList(q).map(([t, c, n]) => `<div class="rli" style="opacity:${c >= n ? 1 : .6}"><span class="re">${c >= n ? '✅' : '🎯'}</span><div><b>${t}</b><p>${Math.min(c, n)}/${n}</p></div></div>`).join('')}</div>`;
 }
-const TAUNT = { vampir: ['Hepinizi tek tek yedim.', 'Kurt Adam bendim. Ve fark etmediniz bile.'], kasap: ['Ne köylüyüm ne kurt. Hepinizi doğradım.', 'Han sessiz. Çünkü kazanan benim.'], soytari: ['Beni astınız. Kazanan ben oldum.', 'Soytarı bendim. Hâlâ anlamadınız mı?'], cellat: ['Hedefim asıldı. Kazanan benim.', 'Cellat işini bitirdi.'], vebali: ['Hepinize bulaştırdım.', 'Vebalı bendim. Öksürmeye devam.'] };
+const TAUNT = {
+  cadi: ['Zehrim herkese yetti', 'Bir daha elimden bir şey içme'], vampir: ['Hepinizi tek tek yedim.', 'Kurt Adam bendim. Ve fark etmediniz bile.'], kasap: ['Ne köylüyüm ne kurt. Hepinizi doğradım.', 'Han sessiz. Çünkü kazanan benim.'], soytari: ['Beni astınız. Kazanan ben oldum.', 'Soytarı bendim. Hâlâ anlamadınız mı?'], cellat: ['Hedefim asıldı. Kazanan benim.', 'Cellat işini bitirdi.'], vebali: ['Hepinize bulaştırdım.', 'Vebalı bendim. Öksürmeye devam.'] };
 function myWin() {
   const me = S.players.find(p => p.id === S.you.id); if (!me || !me.role || S.phase !== 'over') return null;
-  const team = VAMP_ROLES.includes(me.role) ? 'vampir' : ['kasap', 'soytari'].includes(me.role) ? me.role : 'koy';
+  const team = VAMP_ROLES.includes(me.role) ? 'vampir' : ['kasap', 'soytari', 'cadi'].includes(me.role) ? me.role : 'koy';
   const ex = (S.extraWinners || []).find(x => x.name === me.name && (x.role !== 'cellat' || x.why === 'Hedefini astırdı'));
   let kind = null;
   if (team === 'vampir' && S.winner === 'vampir') kind = 'vampir';
   else if (team === 'kasap' && S.winner === 'kasap') kind = 'kasap';
+  else if (team === 'cadi' && S.winner === 'cadi') kind = 'cadi';
   else if (ex && ['soytari', 'vebali', 'cellat'].includes(ex.role)) kind = ex.role;
   return kind ? { me, kind } : null;
 }
@@ -349,9 +360,15 @@ function statsHtml() {
 }
 
 // ---------- 5) oyun sonu tekrarı: oyunda gerçekte ne olduğu, sahne sahne ----------
+// geçmiş satırı birden çok duyurudan oluşur; her biri ayrı çevrilir
+function histText(l) {
+  const t = window.KH_T || ((x) => x), m = /^((?:Gece|Gün) \d+): ([\s\S]*)$/.exec(l);
+  if (!m) return t(l);
+  return t(m[1]) + ': ' + m[2].split(/\s+(?=\p{Extended_Pictographic})/u).map(t).join(' ');
+}
 function replayHtml() {
   const h = S.history || [];
-  return `<h3>🎬 Oyunun tekrarı</h3><div class="replay">${h.map((l, i) => `<div class="rp ${/Gece|🌙/.test(l) ? 'n' : /Oylar|astı|⚖️/.test(l) ? 'v' : ''}" style="--i:${i}">${esc(l)}</div>`).join('')}</div>
+  return `<h3>🎬 Oyunun tekrarı</h3><div class="replay">${h.map((l, i) => `<div class="rp ${/Gece|🌙/.test(l) ? 'n' : /Oylar|astı|⚖️/.test(l) ? 'v' : ''}" style="--i:${i}" data-notr>${esc(histText(l))}</div>`).join('')}</div>
     <h4>🃏 Herkesin rolü</h4><div class="grid">${S.players.map(p => { const r = ROLES[p.role] || ['❔', '?']; return `<div class="tok ${VAMP_ROLES.includes(p.role) ? 'v' : ''} ${p.alive ? '' : 'dead'}"><span class="av">${r[0]}</span><span class="nm">${esc(p.name)}</span><span class="tg">${r[1]}</span></div>`; }).join('')}</div>
     <button class="btn ghost" data-close>Kapat</button>`;
 }
@@ -386,7 +403,7 @@ function curtain(s) {
   else if (s.phase === 'over') {
     const w = WIN[s.winner] || ['🏁', 'OYUN BİTTİ', '']; ic = w[0]; t = w[1]; sub = w[2];
     const mine = s.players.find(p => p.id === s.you.id);
-    const team = mine && mine.role ? (VAMP_ROLES.includes(mine.role) ? 'vampir' : ['kasap', 'soytari'].includes(mine.role) ? mine.role : 'koy') : '';
+    const team = mine && mine.role ? (VAMP_ROLES.includes(mine.role) ? 'vampir' : ['kasap', 'soytari', 'cadi'].includes(mine.role) ? mine.role : 'koy') : '';
     sfx(team === s.winner ? 'win' : 'lose');
   } else if (s.phase === 'lobby') { ic = '🍺'; t = 'YENİ OYUN'; sub = 'Herkes masaya'; }
   else if (s.phase === 'intro') { ic = '🃏'; t = 'ROLÜN'; sub = 'Kimseye gösterme'; cls = 'lobby'; sfx('tap'); }
@@ -396,7 +413,7 @@ function curtain(s) {
   void $curtain.offsetWidth;
   $curtain.classList.add('on'); document.body.classList.add('curtain-on');
   clearTimeout(curtain.t);
-  curtain.t = setTimeout(() => { $curtain.classList.remove('on'); document.body.classList.remove('curtain-on'); }, 2000);
+  curtain.t = setTimeout(() => { $curtain.classList.remove('on'); document.body.classList.remove('curtain-on'); }, 2800);
 }
 
 // ---------- rol kartı ----------
@@ -425,7 +442,7 @@ function roleExtra() {
 function roleSheet() { return roleCardBody() + `<button class="btn ghost" data-close>Kapat</button>`; }
 function roleCardBody() {
   const r = ROLES[S.you.role]; if (!r) return '';
-  return `<div class="flipcard ${VAMP_ROLES.includes(S.you.role) ? 'v' : ''}"><div class="fc-in"><div class="re">${r[0]}</div><div class="rn">${r[1]}</div><p>${esc(r[2])}</p>
+  return `<div class="flipcard ${VAMP_ROLES.includes(S.you.role) ? 'v' : ''}"><div class="fc-in"><div class="re">${r[0]}</div><div class="rn">${r[1]}</div><small>${teamName(S.you.role)}</small><p>${esc(r[2])}</p>
     ${roleExtra() ? `<div class="pills">${roleExtra().split('\n').map(l => `<span class="pill">${esc(l)}</span>`).join('')}</div>` : ''}</div></div>`;
 }
 
@@ -456,7 +473,7 @@ function sceneModel() {
     if (ph === 'vote' && y.alive) pickable = p.alive && !me && (!S.tieIds || S.tieIds.includes(p.id));
     if (role) tag = `${role[0]} ${role[1]}`;
     if (ph === 'night') {
-      if (partnerIds.includes(p.id)) tag = '🧛 sürüden';
+      if (partnerIds.includes(p.id)) tag = '🗡️ hain';
       if (ni && ni.r === 'hekim' && p.id === S.night.lastHealed) tag = 'dün korundu';
       if (packPicks[p.name]) { tag = '🐺 ' + packPicks[p.name].join(', '); mark = true; }
     }
@@ -495,11 +512,11 @@ function pick(id) {
 // ---------- çizim ----------
 // ---------- rol tanıtımı: sayfa sayfa slayt (ana ekrandan) ----------
 let roleSlide = 0;
-const roleOrder = () => { const ks = Object.keys(ROLES); return [1, 2, 3].flatMap(l => ks.filter(k => (LEVEL[k] || 3) === l)); };
+const roleOrder = () => { return OPEN.slice(); };
 function roleSlideHtml() {
   const ks = roleOrder(), k = ks[roleSlide], r = ROLES[k], lv = LEVEL[k] || 3;
-  const lab = lv === 1 ? '🌱 Kolay' : lv === 2 ? '⚔️ Orta' : '🎭 Gelişmiş';
-  return `<div class="rs"><small><span>${roleSlide + 1}/${ks.length}</span> · <span>${lab}</span></small><div class="re">${r[0]}</div><h3>${r[1]}</h3><p>${esc(r[2])}</p>
+  const lab = lv === 1 ? '🌱 Kolay' : '🎭 Gelişmiş';
+  return `<div class="rs"><small><span>${roleSlide + 1}/${ks.length}</span> · <span>${lab}</span> · <span>${teamName(k)}</span></small><div class="re">${r[0]}</div><h3>${r[1]}</h3><p>${esc(r[2])}</p>
     <div class="dots-row">${ks.map((_, i) => `<i class="${i === roleSlide ? 'on' : ''}"></i>`).join('')}</div>
     <div class="rs-nav"><button class="btn ghost" id="rsPrev">◀ Önceki</button><button class="btn primary" id="rsNext">Sonraki ▶</button></div>
     <button class="btn ghost" data-close>Kapat</button></div>`;
@@ -624,7 +641,7 @@ function renderHome() {
     </section>`;
   const name = () => { const n = document.getElementById('name').value.trim(); store.set('kh_name', n); return n; };
   const c = document.getElementById('create');
-  if (c) c.onclick = () => { if (!name()) return nudge('name', 'Önce bir isim yaz.'); if (!store.get('kh_tut')) return socket.emit('tutorial', { name: name() }); socket.emit('create', { name: name(), token: undefined }); };
+  if (c) c.onclick = () => { const nm = name(); if (!nm) return nudge('name', 'Önce bir isim yaz.'); chooseView(['3d', 'cards', 'local'], () => doCreate(nm), { act: 'create', name: nm }); };
   const tb = document.getElementById('tut'); if (tb) tb.onclick = () => { if (!name()) return nudge('name', 'Önce bir isim yaz.'); socket.emit('tutorial', { name: name() }); };
   const doJoin = () => {
     const code = (urlCode || document.getElementById('code').value.trim()).toUpperCase();
@@ -632,7 +649,12 @@ function renderHome() {
     if (code.length !== 4) return nudge('code', 'Oda kodu 4 harf.');
     socket.emit('join', { code, name: name(), token: (code === savedCode ? token : undefined) });
   };
-  document.getElementById('join').onclick = doJoin;
+  document.getElementById('join').onclick = () => {
+    const code = (urlCode || document.getElementById('code').value.trim()).toUpperCase(), nm = name();
+    if (!nm) return nudge('name', 'Önce bir isim yaz.');
+    if (code.length !== 4) return nudge('code', 'Oda kodu 4 harf.');
+    chooseView(['3d', 'cards'], doJoin, { act: 'join', name: nm, code });
+  };
   const ci = document.getElementById('code');
   if (ci) { ci.oninput = () => { ci.value = ci.value.toUpperCase().replace(/[^A-ZÇĞİÖŞÜ]/g, ''); }; ci.onkeydown = (e) => { if (e.key === 'Enter') doJoin(); }; }
   const other = document.getElementById('other');
@@ -640,6 +662,28 @@ function renderHome() {
   document.getElementById('howto').onclick = () => openSheet(rulesHtml(), 'rules');
   document.getElementById('rolesBtn').onclick = () => { sfx('tap'); openRoleSlides(); };
   bindToggles();
+}
+// ---------- oynama biçimi: animasyonlu, kartlı ya da tek telefon ----------
+const VIEWS = { '3d': ['🎬 Animasyonlu mod', 'Köyü 3B görürsün, karakterler yürür.', 'index.html'], cards: ['🃏 Kartlı mod', 'Animasyon yok, isim kartlarına dokunursun. Hafif ve hızlı.', 'kart.html'], local: ['📱 Tek telefon', 'Herkes aynı telefonda oynar, telefon elden ele geçer.', 'tek.html'] };
+function doCreate(nm) { if (!store.get('kh_tut')) return socket.emit('tutorial', { name: nm }); socket.emit('create', { name: nm, token: undefined }); }
+function chooseView(opts, then, auto) {
+  const here = window.KH_CARDS ? 'cards' : '3d', last = store.get('kh_view') || here;
+  openSheet(`<h3>Nasıl oynayacaksınız?</h3><div class="vchoice">${opts.map(k => `<button class="btn ${k === last ? 'primary' : 'ghost'}" data-view="${k}"><b>${VIEWS[k][0]}</b><small>${VIEWS[k][1]}</small></button>`).join('')}</div><button class="btn ghost" data-close>Kapat</button>`, 'view');
+  document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => {
+    const k = b.dataset.view; sfx('tap'); if (k !== 'local') store.set('kh_view', k);
+    if (k === here) { closeSheet(true); return then(); }
+    if (k !== 'local') store.set('kh_auto', JSON.stringify(auto)); // diğer sayfa açılınca aynı işlemi kendisi yapar
+    location.href = VIEWS[k][2] + (k !== 'local' && urlCode ? '?oda=' + urlCode : '');
+  });
+}
+function runAuto() { // başka görünümden yönlendirildiysek seçilen işlemi şimdi yap
+  const raw = store.get('kh_auto'); if (!raw) return false; store.del('kh_auto');
+  let a; try { a = JSON.parse(raw); } catch (e) { return false; }
+  if (!a || !a.name) return false;
+  if (a.act === 'create') doCreate(a.name);
+  else if (a.act === 'join' && a.code) socket.emit('join', { code: a.code, name: a.name, token: (a.code === savedCode ? token : undefined) });
+  else return false;
+  return true;
 }
 function nudge(id, msg) {
   const e = document.getElementById(id); toast(msg);
@@ -668,7 +712,7 @@ function rulesHtml() {
       <li><b>Gece</b> kamera köye çıkar. Herkes telefonuna bakar ve rolünün gerektirdiğini yapar: bir eve dokun, onayla. Yapacak işi olmayan da “Uyu”ya basar ki kimse belli olmasın.</li>
       <li><b>Gündüz</b> herkes hana döner. Telefonları bırakın, yüz yüze tartışın.</li>
       <li><b>Oylama</b>da masadaki birine dokunup oy ver. En çok oyu alan meydanda asılır. Beraberlikte ek süre ve tekrar oylama olur.</li>
-      <li>Köy tüm kurt adamları bulursa kazanır; kurt adamlar köylülere sayıca yetişirse onlar kazanır. Bağımsız rollerin kendi hedefleri var.</li>
+      <li>Köylüler tüm hainleri bulursa kazanır; hainler köylülere sayıca yetişirse onlar kazanır. Tarafsız rollerin kendi yolu var.</li>
     </ol>
     <p class="mute">Rol kartın masada önünde ters durur; görmek için ona dokun. 4-6 kişi: 1 kurt adam · 7-9: 2 · 10-12: 3.</p>
     <button class="btn ghost" data-close>Tamam</button>`;
@@ -816,8 +860,8 @@ function renderGame() {
       const guessSel = r === 'rahip' ? `<div class="chips">${Object.keys(S.roleCounts || {}).filter(k => ROLES[k]).map(k =>
         `<button class="chip ${guess === k ? 'on' : ''}" data-guess="${k}">${ROLES[k][0]} ${ROLES[k][1]}</button>`).join('')}</div>` : '';
       bottom = `<div class="act ${ni.vamp ? 'v' : ''}"><h2>${t}${ni.limited ? ` <span class="pill">✋ ${S.night.uses}</span>` : ''}</h2>
-        <div class="hint">${S.round === 1 ? hint + empty + ' ' : ''}<b>${r === 'mezarci' ? 'Bir mezara' : 'Bir eve'} dokun.</b></div>${guessSel}
-        <div class="row">${cardBtn}${listBtn}<button class="btn primary big ${ready ? 'glow' : ''} ${ni.vamp ? 'blood' : ''}" id="confirmNight" ${ready ? '' : 'disabled'}>${ready ? '✔️ ' + sel + (r === 'rahip' ? ' = ' + ROLES[guess][1] : '') : r === 'bilge' ? `İki ev seç (${picks.length}/2)` : r === 'rahip' ? 'Ev ve rol seç' : r === 'mezarci' ? 'Bir mezara dokun' : 'Bir eve dokun'}</button></div>
+        <div class="hint">${S.round === 1 ? hint + empty + ' ' : ''}<b>${window.KH_CARDS ? 'Bir isme dokun.' : (r === 'mezarci' ? 'Bir mezara' : 'Bir eve') + ' dokun.'}</b></div>${guessSel}
+        <div class="row">${cardBtn}${listBtn}<button class="btn primary big ${ready ? 'glow' : ''} ${ni.vamp ? 'blood' : ''}" id="confirmNight" ${ready ? '' : 'disabled'}>${ready ? '✔️ ' + sel + (r === 'rahip' ? ' = ' + ROLES[guess][1] : '') : r === 'bilge' ? `İki ev seç (${picks.length}/2)` : r === 'rahip' ? 'Ev ve rol seç' : r === 'mezarci' ? 'Bir mezara dokun' : (window.KH_CARDS ? 'Birini seç' : 'Bir eve dokun')}</button></div>
         ${sleepBtn}</div>`;
     }
   } else if (ph === 'day') {
@@ -843,8 +887,15 @@ function renderGame() {
     bottom = `<div class="row"><button class="btn ghost" id="replay">🎬 Tekrar</button><button class="btn ghost" id="summary">📜 Özet</button>${myWin() ? '<button class="btn primary" id="shareCard">😈 Rakipleri kudurt</button>' : ''}${y.isHost ? `<button class="btn primary big glow" id="again">🔁 Aynı arkadaşlarla yeni tur</button>` : ''}</div>
       ${y.isHost ? '' : `<div class="waiting">Kurucunun yeni oyun başlatması bekleniyor<span class="dots"><i>.</i><i>.</i><i>.</i></span></div>`}`;
   }
+  if (window.KH_CARDS && ph !== 'intro') mid += cardsHtml();
   $app.innerHTML = topBar(title, sub) + `<div class="mid">${mid}</div><footer class="bottom">${bottom}</footer>`;
   bindCommon(); bindGame();
+  document.querySelectorAll('[data-card]').forEach(b => b.onclick = () => pick(b.dataset.card));
+}
+
+// ---------- kartlı mod: 3D yerine isim kartları ----------
+function cardsHtml() {
+  return `<div class="kgrid">${sceneModel().players.map(p => `<button class="tok kcard ${p.sel ? 'sel' : ''} ${p.alive ? '' : 'dead'} ${p.pickable ? 'can' : ''}" ${p.pickable ? `data-card="${esc(p.id)}"` : 'disabled'}><span class="av" style="--h:${hue(p.name)}">${initial(p.name)}</span><span class="nm">${p.badge}${esc(p.name)}</span>${p.tag ? `<small>${esc(p.tag)}</small>` : ''}</button>`).join('')}</div>`;
 }
 
 // ---------- olaylar ----------
@@ -869,7 +920,7 @@ function bindGame() {
     else if (r === 'rahip') { if (selected && guess) { socket.emit('night', { target: selected, guess }); targets = [selected]; } }
     else if (selected) { socket.emit('night', { target: selected }); targets = [selected]; }
     if (targets) nightActs.set(S.you.id, { id: S.you.id, targets, role: r, follow: true });
-    toast('🌙 Hamlen kaydedildi. Gece biterken köyde göreceksin.');
+    toast(window.KH_CARDS ? '🌙 Hamlen kaydedildi.' : '🌙 Hamlen kaydedildi. Gece biterken köyde göreceksin.');
   });
   on('skipVote', () => { selected = selected === 'skip' ? null : 'skip'; sfx('pick'); render(); });
   on('castVote', () => { if (!selected) return; sfx('vote'); socket.emit('vote', { target: selected }); toast(selected === 'skip' ? '🤷 Çekimser oy verdin' : '🗳️ Oyun kaydedildi'); });
@@ -893,7 +944,7 @@ function summaryHtml() {
   const ex = S.extraWinners || [];
   return `<h3>🃏 Roller</h3><div class="grid">${S.players.map(p => { const r = ROLES[p.role] || ['❔', '?']; return `<div class="tok ${VAMP_ROLES.includes(p.role) ? 'v' : ''} ${p.alive ? '' : 'dead'}"><span class="av" style="--h:${hue(p.name)}">${r[0]}</span><span class="nm">${esc(p.name)}</span><span class="tg">${r[1]}${p.alive ? '' : ' · 💀'}</span></div>`; }).join('')}</div>
     ${ex.length ? `<h4>🎖️ Gizli bireysel zaferler</h4>${ex.map(x => `<div class="note">${ROLES[x.role] ? ROLES[x.role][0] + ' ' : ''}<b>${esc(x.name)}</b> (${ROLES[x.role] ? ROLES[x.role][1] : ''}): ${esc(x.why)}</div>`).join('')}` : ''}
-    <h4>📜 Oyun özeti</h4>${(S.history || []).map(h => `<div class="note">${esc(h)}</div>`).join('')}
+    <h4>📜 Oyun özeti</h4>${(S.history || []).map(h => `<div class="note" data-notr>${esc(histText(h))}</div>`).join('')}
     <button class="btn ghost" data-close>Kapat</button>`;
 }
 
@@ -960,7 +1011,7 @@ function openMenu() {
   w.querySelector('#mLook').onclick = () => openSheet(lookHtml(), 'look');
   w.querySelector('#mStats').onclick = () => openSheet(statsHtml(), 'stats');
   const roleList = (keys, counts) => `<div class="rolelist">${keys.map(k => `<div class="rli ${VAMP_ROLES.includes(k) ? 'v' : ''}"><span class="re">${ROLES[k][0]}</span><div><b>${ROLES[k][1]}${counts && counts[k] > 1 ? ' ×' + counts[k] : ''}</b><p>${ROLES[k][2]}</p></div></div>`).join('')}</div>`;
-  w.querySelector('#mRoles').onclick = () => { const ks = Object.keys(ROLES); const grp = (l, t) => `<h4>${t}</h4>${roleList(ks.filter(k => (LEVEL[k] || 3) === l))}`; openSheet(`<h3>📚 Rol rehberi</h3>${grp(1, '🌱 Kolay · temel roller')}${grp(2, '⚔️ Orta')}${grp(3, '🎭 Gelişmiş')}<button class="btn ghost" data-close>Kapat</button>`, 'roles'); };
+  w.querySelector('#mRoles').onclick = () => { const ks = OPEN; openSheet(`<h3>📚 Rol rehberi</h3>${['vampir', 'soytari', 'koylu'].map(t => `<h4>${teamName(t)}</h4>${roleList(ks.filter(k => teamName(k) === teamName(t)))}`).join('')}<button class="btn ghost" data-close>Kapat</button>`, 'roles'); };
   const g = w.querySelector('#mGame');
   if (g) g.onclick = () => openSheet(`<h3>🎭 Bu oyundaki roller</h3>${roleList(Object.keys(S.roleCounts).filter(k => ROLES[k]), S.roleCounts)}<p class="mute">Roller her oyun rastgele seçilir.</p><button class="btn ghost" data-close>Kapat</button>`, 'roles');
   w.querySelector('#mLeave').onclick = () => {

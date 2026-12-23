@@ -11,7 +11,7 @@ window.io = function () {
     on(ev, fn) { (handlers[ev] = handlers[ev] || []).push(fn); return sock; },
     emit(ev, data) { conn.invoke('Emit', ev, data || {}).catch(() => {}); }
   };
-  ['state', 'joined', 'err', 'left'].forEach(ev => conn.on(ev, p => fire(ev, p)));
+  ['state', 'joined', 'err', 'left', 'local'].forEach(ev => conn.on(ev, p => fire(ev, p)));
   conn.onreconnected(() => fire('connect'));
   async function start() {
     try { await conn.start(); fire('connect'); } catch (e) { setTimeout(start, 3000); }

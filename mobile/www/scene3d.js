@@ -389,18 +389,18 @@
   const at = (m, x, y, z, rx = 0, ry = 0, rz = 0) => { m.position.set(x, y, z); m.rotation.set(rx, ry, rz); return m; };
   function makeProcVillager(name, standing, role) {
     // rol bilinmiyorsa (handa herkes) isme göre rastgele bir kıyafet kiti giyer; kurt kılığı asla rastgele çıkmaz
-    const h = hashName(name), kit = role || KITS[(h >> 4) % KITS.length], L = LOOK[kit] || {}, mats = [];
+    const h = hashName(name), kit = role || KITS[(h >>> 4) % KITS.length], L = LOOK[kit] || {}, mats = [];
     const Mk = (o) => { const m = M(o); mats.push(m); return m; };
     const skin = Mk({ color: L.skin || SKINS[h % SKINS.length], roughness: .7 });
-    const cloak = Mk({ color: L.robe || CLOAKS[(h >> 3) % CLOAKS.length], roughness: .95 });
-    const inner = Mk({ color: L.inner || new T.Color(CLOAKS[(h >> 7) % CLOAKS.length]).multiplyScalar(1.6).getHex(), roughness: .9 });
-    const hair = Mk({ color: L.hair || HAIRS[(h >> 5) % HAIRS.length], roughness: 1 });
-    const hatM = Mk({ color: [0x3a2a1a, 0x1a1a1a, 0x5a3a20, 0x2a3a4a, 0x6a2a1a][(h >> 13) % 5], roughness: .9 });
+    const cloak = Mk({ color: L.robe || CLOAKS[(h >>> 3) % CLOAKS.length], roughness: .95 });
+    const inner = Mk({ color: L.inner || new T.Color(CLOAKS[(h >>> 7) % CLOAKS.length]).multiplyScalar(1.6).getHex(), roughness: .9 });
+    const hair = Mk({ color: L.hair || HAIRS[(h >>> 5) % HAIRS.length], roughness: 1 });
+    const hatM = Mk({ color: [0x3a2a1a, 0x1a1a1a, 0x5a3a20, 0x2a3a4a, 0x6a2a1a][(h >>> 13) % 5], roughness: .9 });
     const dark = Mk({ color: 0x1a1410, roughness: .8 }), metal = Mk({ color: 0x8a8a92, metalness: .7, roughness: .35 }), wood = Mk({ color: 0x6a4a2a, roughness: .8 });
     const eye = new T.MeshBasicMaterial({ color: L.eyes || 0x111111 });
     const g = new T.Group(), body = new T.Group(); g.add(body);
     const y0 = standing ? .55 : 0;
-    const wide = L.broad ? 1.28 : .86 + ((h >> 9) % 5) * .07, tall = .92 + ((h >> 17) % 4) * .05;
+    const wide = L.broad ? 1.28 : .86 + ((h >>> 9) % 5) * .07, tall = .92 + ((h >>> 17) % 4) * .05;
     // gövde: yukarı daralan pelerin
     const pts = []; [[.47, 0], [.46, .3], [.42, .7], [.36, 1.05], [.3, 1.3], [.18, 1.45], [.08, 1.5]].forEach(([r, y]) => pts.push(new T.Vector2(r, y)));
     const robe = mesh(G('LatheGeometry', pts, 16), cloak, 0, .3 + y0, 0); robe.scale.set(wide, tall, .9 + (wide - 1) * .5); body.add(robe);
@@ -415,7 +415,7 @@
     if (standing) [-.15, .15].forEach(x => { const p = new T.Group(); p.position.set(x, .62, 0); const l = mesh(G('CylinderGeometry', .1, .09, .62, 6), dark, 0, -.31, 0); p.add(l); body.add(p); legs.push(p); });
     // kafa
     const head = new T.Group(); head.position.set(0, 1.98 + y0 + (tall - 1) * 1.2, 0); body.add(head);
-    const hs = .95 + ((h >> 21) % 3) * .05; head.scale.setScalar(hs);
+    const hs = .95 + ((h >>> 21) % 3) * .05; head.scale.setScalar(hs);
     if (L.wolf) {
       // kurt adam: tüylü kafa, uzun burun, sivri kulaklar, kırmızı gözler
       const fur = skin;
@@ -429,10 +429,10 @@
       head.add(mesh(G('SphereGeometry', .21, 20, 16), skin, 0, 0, 0));
       head.add(mesh(G('SphereGeometry', .05, 8, 6), skin, 0, -.02, .2));
       [-.075, .075].forEach(x => head.add(mesh(G('SphereGeometry', .026, 8, 6), eye, x, .04, .185, false, false)));
-      const hat = L.hat || HATS[(h >> 11) % HATS.length];
+      const hat = L.hat || HATS[(h >>> 11) % HATS.length];
       if (!['executioner', 'wig'].includes(hat)) { const cap = mesh(G('SphereGeometry', .225, 16, 12, 0, Math.PI * 2, 0, Math.PI * .55), hair, 0, .02, -.01); cap.rotation.x = -.25; head.add(cap); }
       addHat(head, hat, { hatM, cloak, dark, metal, Mk });
-      const beard = L.beard || BEARDS[(h >> 14) % BEARDS.length];
+      const beard = L.beard || BEARDS[(h >>> 14) % BEARDS.length];
       addBeard(head, beard, L.beard === 'longwhite' ? Mk({ color: 0xeeeeee }) : hair, Mk);
     }
     // kollar ve eller
@@ -508,12 +508,12 @@
   // ---------- ev ----------
   function makeProcHouse(name) {
     const h = hashName(name), g = new T.Group();
-    const w = 3 + (h % 3) * .4, d = 3, ht = 2.4 + ((h >> 2) % 3) * .35;
-    const wallM = M({ map: TX.plaster, color: new T.Color().setHSL(.08 + ((h >> 4) % 5) * .02, .25, .72 + ((h >> 6) % 3) * .04) });
+    const w = 3 + (h % 3) * .4, d = 3, ht = 2.4 + ((h >>> 2) % 3) * .35;
+    const wallM = M({ map: TX.plaster, color: new T.Color().setHSL(.08 + ((h >>> 4) % 5) * .02, .25, .72 + ((h >>> 6) % 3) * .04) });
     g.add(box(w, ht, d, wallM, 0, ht / 2, 0));
     [-w / 2 + .06, w / 2 - .06].forEach(x => g.add(box(.14, ht, .14, MAT.wood, x, ht / 2, d / 2 + .02)));
     g.add(box(w, .14, .14, MAT.wood, 0, ht - .1, d / 2 + .02));
-    const roof = mesh(G('ConeGeometry', Math.max(w, d) * .82, 1.8, 4), M({ map: TX.roof, color: new T.Color().setHSL(.02 + ((h >> 8) % 4) * .03, .5, .5) }), 0, ht + .9, 0);
+    const roof = mesh(G('ConeGeometry', Math.max(w, d) * .82, 1.8, 4), M({ map: TX.roof, color: new T.Color().setHSL(.02 + ((h >>> 8) % 4) * .03, .5, .5) }), 0, ht + .9, 0);
     roof.rotation.y = Math.PI / 4; roof.scale.set(1, 1, d / w); g.add(roof);
     g.add(box(.5, 1.4, .5, MAT.stone, w * .25, ht + 1.2, -.4));
     // açılabilen kapı (menteşe solda) ve içerideki ışık
@@ -549,20 +549,21 @@
   const KIT_MODELS = ['ch_Worker_Male', 'ch_Worker_Female', 'ch_OldClassy_Male', 'ch_OldClassy_Female', 'ch_Viking_Male', 'ch_Viking_Female', 'ch_Chef_Male', 'ch_Chef_Female', 'ch_Pirate_Male', 'ch_Casual_Bald', 'ch_Doctor_Female_Old', 'ch_Doctor_Male_Old', 'ch_Knight_Male', 'ch_Witch', 'ch_Wizard', 'ch_Cowboy_Hair'];
   // gece kendi rolünün kıyafeti
   const ROLE_MODEL = {
-    vampir: 'werewolf', sinsi: 'werewolf', hekim: 'ch_Doctor_Male_Old', cadi: 'ch_Witch', kahin: 'rpg_Wizard', sarhos: 'ch_Casual_Bald', bilge: 'rpg_Monk',
-    kasap: 'ch_Chef_Male', bekci: 'rpg_Ranger', gardiyan: 'ch_Knight_Male', rahip: 'rpg_Cleric', avukat: 'ch_OldClassy_Male', muhurcu: 'ch_OldClassy_Female',
+    vampir: 'werewolf', sinsi: 'ch_Vampir', hekim: 'ch_Hekim', cadi: 'ch_Cadi', kahin: 'ch_Kahin', sarhos: 'ch_Sarhos', bilge: 'rpg_Monk',
+    kasap: 'ch_Kasap', bekci: 'ch_Bekci', gardiyan: 'ch_Knight_Male', rahip: 'ch_Rahip', avukat: 'ch_OldClassy_Male', muhurcu: 'ch_OldClassy_Female',
     mezarci: 'ch_Cowboy_Hair', demirci: 'ch_Viking_Male', tellal: 'ch_Pirate_Male', yagci: 'ch_Worker_Female', cellat: 'rpg_Rogue', vebali: 'ch_Zombie_Male',
-    muhtar: 'ch_Wizard', soytari: 'ch_Goblin_Male', pehlivan: 'rpg_Warrior', supheli: 'ch_Viking_Female'
+    muhtar: 'ch_Muhtar', soytari: 'ch_Soytari', pehlivan: 'ch_Pehlivan', supheli: 'ch_Viking_Female', koylu: 'ch_Koylu'
   };
+  const MIXAMO = new Set(['ch_Hekim', 'ch_Rahip', 'ch_Kasap', 'ch_Kahin', 'ch_Vampir', 'ch_Koylu', 'ch_Cadi', 'ch_Sarhos', 'ch_Bekci', 'ch_Muhtar', 'ch_Soytari', 'ch_Pehlivan']); // bunlar sandalye yüksekliğinde oturur
   const ALIAS = { Walk: ['Walk', 'Walking'], Idle: ['Idle'], SitDown: ['SitDown', 'Idle'], Defeat: ['Defeat', 'Death'], Death: ['Death', 'Defeat'], Victory: ['Victory', 'Spell1', 'Idle'], Spell1: ['Spell1', 'Victory', 'Idle'] };
   function makeVillager(name, standing, role) {
     if (!GLL || !SU) return makeProcVillager(name, standing, role);
     const h = hashName(name);
-    const key = role && role.startsWith('L:') && KIT_MODELS.includes(role.slice(2)) ? role.slice(2) : role ? (ROLE_MODEL[role] || KIT_MODELS[h % KIT_MODELS.length]) : KIT_MODELS[(h >> 3) % KIT_MODELS.length];
+    const key = role && role.startsWith('L:') && KIT_MODELS.includes(role.slice(2)) ? role.slice(2) : role ? (ROLE_MODEL[role] || KIT_MODELS[h % KIT_MODELS.length]) : KIT_MODELS[(h >>> 3) % KIT_MODELS.length];
     const g = new T.Group(), body = new T.Group(); g.add(body);
     const U = { body, head: new T.Object3D(), eye: new T.MeshBasicMaterial(), mats: [], legs: [], phase: Math.random() * 6, look: 0, actions: {}, cur: null, want: standing ? 'Idle' : 'SitDown', wantOpt: standing ? {} : { once: true }, ghost: false, key, ready: false };
     U.play = (n, o = {}) => {
-      U.want = n; U.wantOpt = o; if (!standing && U.mixer) body.position.y = n === 'SitDown' ? .46 : 0; // oturma animasyonu yere oturtur: sandalye yüksekliğine kaldır
+      U.want = n; U.wantOpt = o; if (!standing && U.mixer) body.position.y = n === 'SitDown' ? (MIXAMO.has(U.key) ? .12 : .46) : 0; body.position.z = n === 'SitDown' && U.key === 'ch_Kahin' ? .24 : 0; // pelerin sandalyenin arkalığına girmesin // oturma animasyonu yere oturtur: sandalye yüksekliğine kaldır
       if (!U.mixer) return;
       const a = (ALIAS[n] || [n]).map(x => U.actions[x]).find(Boolean); if (!a) return;
       if (a === U.cur && !o.restart) { a.timeScale = o.speed ?? 1; return; }
@@ -586,7 +587,8 @@
         }
       } else if (key === 'werewolf') {
         s = (standing ? 2.3 : 1.85) / sz.y; // insanlardan iri
-      } else s = (standing ? 1.8 : 1.62) / sz.y;
+      } else if (MIXAMO.has(key)) s = (standing ? 1.95 : 2.1) / sz.y; // gerçek oranlı gövde: iri kafalı köylülerin yanında küçük kalmasın
+      else s = (standing ? 1.8 : 1.62) / sz.y;
       m.scale.multiplyScalar(s); m.position.y = key === 'werewolf' ? 0 : -box.min.y * s; // kurt adamın animasyonlarında ayaklar zaten sıfırda
       m.traverse(c => {
         if (!c.isMesh) return;
@@ -594,6 +596,7 @@
         const one = (x) => { const y = x.clone(); if (key === 'wolf') { y.color.multiplyScalar(.32); if (y.emissive) y.emissive.set(0x120204); } if (key === 'werewolf') { y.color.setRGB(.9, .85, .85); if (y.emissive) y.emissive.set(0x0c0203); } if ('metalness' in y) { y.metalness = 0; y.roughness = Math.max(.75, y.roughness); } /* ortam yansıması yok: metalik yüzey siyah görünür */ U.mats.push(y); return y; };
         c.material = Array.isArray(c.material) ? c.material.map(one) : one(c.material);
       });
+      if (key === 'ch_Vampir') ['EyeL', 'EyeR'].forEach(n => { const b = m.getObjectByName(n); if (!b) return; const e = glowSprite('rgba(255,20,10,1)', .09); e.material.blending = T.NormalBlending; b.add(e); }); // kızıl gözler
       body.add(m);
       U.mixer = new T.AnimationMixer(m); MIXERS.add(U.mixer);
       gl.animations.forEach(cl => { U.actions[cl.name] = U.mixer.clipAction(cl); });
@@ -827,16 +830,16 @@
     const A = ACT[o.role] || { fx: ['✨'], col: 0xffffff };
     const targets = (o.targets || []).map(id => houses.get(id)).filter(Boolean);
     if (A.square) targets.length = 0;
-    const fig = me.fig, steps = [], legs = fig.userData.legs, WS = 8.5; // koşar adım (m/sn), Walk animasyonu hızlandırılarak uyumlu
+    const fig = me.fig, steps = [], legs = fig.userData.legs, WS = 4.8; // koşar adım (m/sn), Walk animasyonu hızlandırılarak uyumlu
     const play = (n, opt) => { fig.userData.play && fig.userData.play(n, opt); };
     const still = () => { legs.forEach(l => { l.rotation.x = 0; }); fig.userData.body.position.y = 0; fig.userData.body.rotation.set(0, 0, 0); };
     let pos = doorPoint(me, 1.3);
     // düz çizgide yürü (kapı önü ↔ içerisi gibi kısa mesafeler)
     const stroll = (from, to, extra = {}) => {
       const a = from.clone(), b = to.clone(), dur = Math.max(.35, a.distanceTo(b) / WS);
-      steps.push({ dur, start: () => { fig.visible = true; play('Walk', { speed: 1.8 }); extra.start && extra.start(); }, run: (k, t) => {
+      steps.push({ dur, start: () => { fig.visible = true; play('Walk', { speed: 1.1 }); extra.start && extra.start(); }, run: (k, t) => {
         fig.position.lerpVectors(a, b, k); if (a.distanceTo(b) > .01) fig.lookAt(b.x, 0, b.z);
-        legs.forEach((l, i) => { l.rotation.x = Math.sin(t * 9 + i * Math.PI) * .6; }); extra.run && extra.run(k);
+        legs.forEach((l, i) => { l.rotation.x = Math.sin(t * 6 + i * Math.PI) * .6; }); extra.run && extra.run(k);
       } });
       steps.push({ dur: .01, run: () => { still(); play('Idle'); extra.end && extra.end(); } });
       pos = b.clone();
@@ -845,7 +848,7 @@
     const walk = (to) => {
       const c = curveBetween(pos.clone(), to.clone()); pos = to.clone();
       if (!c) return;
-      steps.push({ dur: c.getLength() / WS, start: () => play('Walk', { speed: 1.8 }), run: (k, t) => { const p = c.getPointAt(Math.min(1, k)); fig.position.copy(p); const nx = c.getPointAt(Math.min(1, k + .02)); if (nx.distanceTo(p) > .001) fig.lookAt(nx.x, 0, nx.z); legs.forEach((l, i) => { l.rotation.x = Math.sin(t * 9 + i * Math.PI) * .6; }); } });
+      steps.push({ dur: c.getLength() / WS, start: () => play('Walk', { speed: 1.1 }), run: (k, t) => { const p = c.getPointAt(Math.min(1, k)); fig.position.copy(p); const nx = c.getPointAt(Math.min(1, k + .02)); if (nx.distanceTo(p) > .001) fig.lookAt(nx.x, 0, nx.z); legs.forEach((l, i) => { l.rotation.x = Math.sin(t * 6 + i * Math.PI) * .6; }); } });
       steps.push({ dur: .01, run: () => { still(); play('Idle'); } });
     };
     const door = (h, open) => { h.g.userData.doorGoal = open ? 1 : 0; };
@@ -860,14 +863,14 @@
       if (pos.distanceTo(outP) > .05) stroll(pos, outP);
       steps.push({ dur: .35, start: () => { fig.lookAt(inP.x, 0, inP.z); door(h, true); }, run: () => {} });
       stroll(outP, inP, { run: (k) => { if (k > .8) fig.visible = false; } });
-      steps.push({ dur: 1.0, start: () => { fig.visible = false; door(h, false); }, run: (k) => { if (!steps.cur.fired && k > .35) { steps.cur.fired = true; effect(h, doorPoint(h, -.5)); } } });
+      steps.push({ dur: 2.2, start: () => { fig.visible = false; door(h, false); }, run: (k) => { if (!steps.cur.fired && k > .35) { steps.cur.fired = true; effect(h, doorPoint(h, -.5)); } } });
       steps.push({ dur: .3, start: () => door(h, true), run: () => {} });
       stroll(inP, outP, { start: () => { fig.visible = true; }, end: () => door(h, false) });
     };
     // dışarıda dur ve bak (bekçi, gardiyan, mezarcı, tellal)
     const watch = (h, spot, faceTo) => {
       if (pos.distanceTo(spot) > .05) walk(spot);
-      steps.push({ dur: 1.4, start: () => { still(); play('Idle'); if (faceTo) fig.lookAt(faceTo.x, 0, faceTo.z); }, run: (k) => { if (!steps.cur.fired && k > .3) { steps.cur.fired = true; effect(h, spot); } } });
+      steps.push({ dur: 2.6, start: () => { still(); play('Idle'); if (faceTo) fig.lookAt(faceTo.x, 0, faceTo.z); }, run: (k) => { if (!steps.cur.fired && k > .3) { steps.cur.fired = true; effect(h, spot); } } });
     };
     // 0) rol sırası gelene kadar evde bekle
     if (o.delay) steps.push({ dur: o.delay, start: () => { fig.visible = false; }, run: () => {} });
@@ -891,6 +894,8 @@
       steps.push({ dur: .3, start: () => { fig.lookAt(homeIn.x, 0, homeIn.z); door(me, true); }, run: () => {} });
       stroll(homeOut, homeIn, { run: (k) => { if (k > .85) fig.visible = false; }, end: () => door(me, false) });
     }
+    const busy = steps.reduce((a, x) => a + x.dur, 0) - (o.delay || 0);
+    if (o.max && busy > o.max) steps.forEach((x, i) => { if (i || !o.delay) x.dur *= o.max / busy; });
     const wk = { me, steps, i: -1, t: 0, follow: !!o.follow, stay: !!A.stay && targets.length > 0 };
     steps.cur = null; me.walking = true; fig.visible = false; fig.scale.setScalar(FS); walkers.push(wk);
     return steps.reduce((a, x) => a + x.dur, 0); // bu hamlenin toplam süresi (bekleme dahil)
@@ -1156,7 +1161,7 @@
     if (document.hidden || !host) return;
     if (QC().fps && now - lastFrame < 1000 / QC().fps - 2) return; // performans modunda kare sınırı
     lastFrame = now;
-    const dt = Math.min(clock.getDelta(), .1), t = clock.elapsedTime, k = 1 - Math.exp(-dt * 2.2);
+    const dt = Math.min(clock.getDelta(), .1), t = clock.elapsedTime, k = 1 - Math.exp(-dt * 2.2), fk = 1 - Math.exp(-dt * 4);
     // otomatik kalite: ilk saniyelerde yavaşsa bir kademe düşür
     if (!autoDone) { fpsT += dt; fpsN++; if (fpsT > 5) { autoDone = true; const f = fpsN / fpsT; if (f < 26 && Q !== 'low') { Q = Q === 'high' && f > 18 ? 'mid' : 'low'; applyQuality(); onAutoLow(Q); } } }
     const sp = model.space;
@@ -1164,7 +1169,7 @@
     const s = (SHOTS[model.shot] || SHOTS.home)(t);
     // gece kendi karakterin yürürken kamera onu takip eder
     const ff = sp === 'out' && model.shot === 'night' ? followTarget() : null;
-    if (ff) { const f = ff.position; let dx = VC.x - f.x, dz = VC.z - f.z; const L = Math.hypot(dx, dz); if (L < 2) { dx = 0; dz = 1; } else { dx /= L; dz /= L; } s.pos = [f.x + dx * 5.2 - dz * 1.6, 3.4, f.z + dz * 5.2 + dx * 1.6]; s.at = [f.x, 1.2, f.z]; }
+    if (ff) { const f = ff.position; let dx = VC.x - f.x, dz = VC.z - f.z; const L = Math.hypot(dx, dz); if (L < 2) { dx = 0; dz = 1; } else { dx /= L; dz /= L; } s.pos = [f.x + dx * 6.4 - dz * 2, 4.2, f.z + dz * 6.4 + dx * 2]; s.at = [f.x, 1.2, f.z]; }
     if (sp === 'out' && model.shot === 'cine' && cineCam.pos) { s.pos = cineCam.pos.slice(); s.at = cineCam.at.slice(); }
     // dikey telefon ekranında masanın tamamı görünsün diye kamera geri çekilir
     const zf = sp === 'in' ? Math.min(1.6, Math.max(1, .62 / camera.aspect)) : (camera.aspect < .75 && !(cine && cine.type === 'trailer') ? 1.5 : 1);
@@ -1175,7 +1180,7 @@
       lastSpace = sp;
       camPos.set(s.pos[0], s.pos[1] + (sp === 'out' ? 10 : 1.2), s.pos[2] + (sp === 'out' ? 8 : 1.5)); camAt.set(s.at[0], s.at[1], s.at[2]);
     }
-    camPos.lerp(tmp.set(s.pos[0], s.pos[1], s.pos[2]), k * .9); camAt.lerp(tmp.set(s.at[0], s.at[1], s.at[2]), k);
+    camPos.lerp(tmp.set(s.pos[0], s.pos[1], s.pos[2]), ff ? fk : k * .9); camAt.lerp(tmp.set(s.at[0], s.at[1], s.at[2]), ff ? fk : k);
     if (cineCam.cut && sp === 'out' && model.shot === 'cine') { cineCam.cut = false; camPos.set(s.pos[0], s.pos[1], s.pos[2]); camAt.set(s.at[0], s.at[1], s.at[2]); }
     if (sp === 'out' && model.shot === 'cine' && cine) { camPos.lerp(tmp.set(s.pos[0], s.pos[1], s.pos[2]), Math.min(1, dt * 6)); camAt.lerp(tmp.set(s.at[0], s.at[1], s.at[2]), Math.min(1, dt * 7)); }
     camera.position.copy(camPos); camera.lookAt(camAt);
