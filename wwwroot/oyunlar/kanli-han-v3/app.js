@@ -360,9 +360,15 @@ function statsHtml() {
 }
 
 // ---------- 5) oyun sonu tekrarı: oyunda gerçekte ne olduğu, sahne sahne ----------
+// geçmiş satırı birden çok duyurudan oluşur; her biri ayrı çevrilir
+function histText(l) {
+  const t = window.KH_T || ((x) => x), m = /^((?:Gece|Gün) \d+): ([\s\S]*)$/.exec(l);
+  if (!m) return t(l);
+  return t(m[1]) + ': ' + m[2].split(/\s+(?=\p{Extended_Pictographic})/u).map(t).join(' ');
+}
 function replayHtml() {
   const h = S.history || [];
-  return `<h3>🎬 Oyunun tekrarı</h3><div class="replay">${h.map((l, i) => `<div class="rp ${/Gece|🌙/.test(l) ? 'n' : /Oylar|astı|⚖️/.test(l) ? 'v' : ''}" style="--i:${i}">${esc(l)}</div>`).join('')}</div>
+  return `<h3>🎬 Oyunun tekrarı</h3><div class="replay">${h.map((l, i) => `<div class="rp ${/Gece|🌙/.test(l) ? 'n' : /Oylar|astı|⚖️/.test(l) ? 'v' : ''}" style="--i:${i}" data-notr>${esc(histText(l))}</div>`).join('')}</div>
     <h4>🃏 Herkesin rolü</h4><div class="grid">${S.players.map(p => { const r = ROLES[p.role] || ['❔', '?']; return `<div class="tok ${VAMP_ROLES.includes(p.role) ? 'v' : ''} ${p.alive ? '' : 'dead'}"><span class="av">${r[0]}</span><span class="nm">${esc(p.name)}</span><span class="tg">${r[1]}</span></div>`; }).join('')}</div>
     <button class="btn ghost" data-close>Kapat</button>`;
 }
@@ -938,7 +944,7 @@ function summaryHtml() {
   const ex = S.extraWinners || [];
   return `<h3>🃏 Roller</h3><div class="grid">${S.players.map(p => { const r = ROLES[p.role] || ['❔', '?']; return `<div class="tok ${VAMP_ROLES.includes(p.role) ? 'v' : ''} ${p.alive ? '' : 'dead'}"><span class="av" style="--h:${hue(p.name)}">${r[0]}</span><span class="nm">${esc(p.name)}</span><span class="tg">${r[1]}${p.alive ? '' : ' · 💀'}</span></div>`; }).join('')}</div>
     ${ex.length ? `<h4>🎖️ Gizli bireysel zaferler</h4>${ex.map(x => `<div class="note">${ROLES[x.role] ? ROLES[x.role][0] + ' ' : ''}<b>${esc(x.name)}</b> (${ROLES[x.role] ? ROLES[x.role][1] : ''}): ${esc(x.why)}</div>`).join('')}` : ''}
-    <h4>📜 Oyun özeti</h4>${(S.history || []).map(h => `<div class="note">${esc(h)}</div>`).join('')}
+    <h4>📜 Oyun özeti</h4>${(S.history || []).map(h => `<div class="note" data-notr>${esc(histText(h))}</div>`).join('')}
     <button class="btn ghost" data-close>Kapat</button>`;
 }
 

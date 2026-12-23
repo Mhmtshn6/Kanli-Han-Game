@@ -25,7 +25,7 @@
       <form id="addName" class="pass-add"><input id="pName" maxlength="14" placeholder="İsim yaz…" autocomplete="off"><button class="btn primary">➕</button></form>
       <div class="seg">${MODES.map(m => `<button class="${cfg.roleMode === m[0] ? 'on' : ''}" data-m="${m[0]}">${m[1]}</button>`).join('')}</div>
       ${custom ? `<div class="pass-roles">${CUSTOM_ORDER.map(r => `<div><span>${ROLES[r][0]} <span>${ROLES[r][1]}</span></span><button class="chip" data-r="${r}" data-d="-1">−</button><b>${cfg.custom[r] || 0}</b><button class="chip" data-r="${r}" data-d="1">+</button></div>`).join('')}</div><p class="mute">Seçilen rol: ${total} / ${n}</p>` : ''}
-      ${btn('pStart', '⚔️ Oyunu başlat')}<a class="btn ghost big" href="kart.html">⬅️ Geri</a>`);
+      ${btn('pStart', '⚔️ Oyunu başlat')}<a class="btn ghost big" href="index.html">⬅️ Geri</a>`);
     document.getElementById('addName').onsubmit = (e) => {
       e.preventDefault(); const v = document.getElementById('pName').value.trim();
       if (v && cfg.names.length < 12 && !cfg.names.some(x => x.toLocaleLowerCase('tr') === v.toLocaleLowerCase('tr'))) cfg.names.push(v);
@@ -41,8 +41,9 @@
   function gate(id) {
     turn = id; step = 'gate';
     closeSheet(true); hideRole(); selected = null; picks = []; guess = ''; notesOpen = false; notesSeen = 0; // önceki oyuncunun izi kalmasın
-    show(`<div class="re">🤝</div><p class="mute">Telefonu şu oyuncuya ver:</p><h2>${esc(nameOf(id))}</h2><p>Bu sen misin?</p>${btn('yes', '✅ Evet, benim')}`);
+    show(`<div class="re">🤝</div><p class="mute">Telefonu şu oyuncuya ver:</p><h2>${esc(nameOf(id))}</h2><p>Bu sen misin?</p>${btn('yes', '✅ Evet, benim')}${btn('quit', '🚪 Oyunu bitir', 'ghost')}`);
     on('yes', () => { step = 'seating'; seat(id); });
+    on('quit', () => { if (confirm(window.KH_T ? KH_T('Oyun bitirilsin mi?') : 'Oyun bitirilsin mi?')) setup(); });
   }
   const next = () => { queue.shift(); queue.length ? gate(queue[0]) : done(); };
 
@@ -99,6 +100,7 @@
     else if (s.phase === 'over') over();
   }
 
+  socket.on('left', () => { if (step !== 'setup') setup(); }); // menüden çıkılırsa kurulum ekranına dön
   socket.on('local', (g) => { game = g; save('kh_local_game', g); stage = ''; seat(g.ids[0]); });
   socket.on('state', (s) => {
     if (!game || s.code !== game.code) return;
