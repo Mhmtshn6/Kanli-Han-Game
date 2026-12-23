@@ -549,12 +549,12 @@
   const KIT_MODELS = ['ch_Worker_Male', 'ch_Worker_Female', 'ch_OldClassy_Male', 'ch_OldClassy_Female', 'ch_Viking_Male', 'ch_Viking_Female', 'ch_Chef_Male', 'ch_Chef_Female', 'ch_Pirate_Male', 'ch_Casual_Bald', 'ch_Doctor_Female_Old', 'ch_Doctor_Male_Old', 'ch_Knight_Male', 'ch_Witch', 'ch_Wizard', 'ch_Cowboy_Hair'];
   // gece kendi rolünün kıyafeti
   const ROLE_MODEL = {
-    vampir: 'werewolf', sinsi: 'ch_Vampir', hekim: 'ch_Hekim', cadi: 'ch_Witch', kahin: 'ch_Kahin', sarhos: 'ch_Casual_Bald', bilge: 'rpg_Monk',
-    kasap: 'ch_Kasap', bekci: 'rpg_Ranger', gardiyan: 'ch_Knight_Male', rahip: 'ch_Rahip', avukat: 'ch_OldClassy_Male', muhurcu: 'ch_OldClassy_Female',
+    vampir: 'werewolf', sinsi: 'ch_Vampir', hekim: 'ch_Hekim', cadi: 'ch_Cadi', kahin: 'ch_Kahin', sarhos: 'ch_Sarhos', bilge: 'rpg_Monk',
+    kasap: 'ch_Kasap', bekci: 'ch_Bekci', gardiyan: 'ch_Knight_Male', rahip: 'ch_Rahip', avukat: 'ch_OldClassy_Male', muhurcu: 'ch_OldClassy_Female',
     mezarci: 'ch_Cowboy_Hair', demirci: 'ch_Viking_Male', tellal: 'ch_Pirate_Male', yagci: 'ch_Worker_Female', cellat: 'rpg_Rogue', vebali: 'ch_Zombie_Male',
-    muhtar: 'ch_Wizard', soytari: 'ch_Goblin_Male', pehlivan: 'rpg_Warrior', supheli: 'ch_Viking_Female'
+    muhtar: 'ch_Muhtar', soytari: 'ch_Soytari', pehlivan: 'ch_Pehlivan', supheli: 'ch_Viking_Female', koylu: 'ch_Koylu'
   };
-  const MIXAMO = new Set(['ch_Hekim', 'ch_Rahip', 'ch_Kasap', 'ch_Kahin', 'ch_Vampir']); // bunlar sandalye yüksekliğinde oturur
+  const MIXAMO = new Set(['ch_Hekim', 'ch_Rahip', 'ch_Kasap', 'ch_Kahin', 'ch_Vampir', 'ch_Koylu', 'ch_Cadi', 'ch_Sarhos', 'ch_Bekci', 'ch_Muhtar', 'ch_Soytari', 'ch_Pehlivan']); // bunlar sandalye yüksekliğinde oturur
   const ALIAS = { Walk: ['Walk', 'Walking'], Idle: ['Idle'], SitDown: ['SitDown', 'Idle'], Defeat: ['Defeat', 'Death'], Death: ['Death', 'Defeat'], Victory: ['Victory', 'Spell1', 'Idle'], Spell1: ['Spell1', 'Victory', 'Idle'] };
   function makeVillager(name, standing, role) {
     if (!GLL || !SU) return makeProcVillager(name, standing, role);
