@@ -591,22 +591,6 @@ function lookHtml() {
 function sendLook() { const l = store.get('kh_look') || ''; if (S && S.you && (S.players.find(p => p.id === S.you.id) || {}).look !== (l || null)) socket.emit('look', { look: l }); }
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-look]'); if (!b) return; store.set('kh_look', b.dataset.look); sfx('tap'); sendLook(); openSheet(lookHtml(), 'look'); });
 
-// ---------- 4) hayalet sohbeti: sadece ölüler yazar ve okur ----------
-let ghostOpen = false, ghostSeen = 0;
-function ghostPanel() {
-  if (!S.ghost) return '';
-  const g = S.ghost, fresh = g.length > ghostSeen && !ghostOpen;
-  return `<aside class="ghostc ${ghostOpen ? 'open' : ''} ${fresh ? 'fresh' : ''}"><button class="notes-h" id="ghostToggle">👻 Hayaletler <i>${g.length}</i><span>${ghostOpen ? '▾' : '▸'}</span></button>
-    ${ghostOpen ? `<div class="notes-b" id="ghostList">${g.map(m => `<p><b>${esc(m.name)}:</b> ${esc(m.text)}</p>`).join('') || '<p class="mute">Ölüler sessiz…</p>'}</div>
-    ${S.phase !== 'over' ? '<form id="ghostForm"><input id="ghostIn" maxlength="200" placeholder="Ölülere fısılda…" autocomplete="off"><button class="btn">➤</button></form>' : ''}` : ''}</aside>`;
-}
-function bindGhost() {
-  const t = document.getElementById('ghostToggle'); if (!t) return;
-  t.onclick = () => { ghostOpen = !ghostOpen; ghostSeen = S.ghost.length; sfx('tap'); renderUI(); };
-  const f = document.getElementById('ghostForm');
-  if (f) f.onsubmit = (e) => { e.preventDefault(); const i = document.getElementById('ghostIn'); const v = i.value.trim(); if (v) socket.emit('ghost', { text: v }); i.value = ''; };
-  const l = document.getElementById('ghostList'); if (l) { l.scrollTop = l.scrollHeight; ghostSeen = S.ghost.length; }
-}
 function renderUI() {
   $app.classList.toggle('enter', enterNext); enterNext = false;
   if (!S) return renderHome();
@@ -618,7 +602,6 @@ function renderUI() {
   if (S.phase !== 'lobby') { $app.insertAdjacentHTML('beforeend', notesPanel()); bindNotes(); }
   $app.insertAdjacentHTML('beforeend', nightLogHtml());
   if ((S.phase === 'day' || S.phase === 'vote') && !S.tutorial) $app.insertAdjacentHTML('beforeend', quickUI());
-  if (S.ghost) { const typing = document.activeElement && document.activeElement.id === 'ghostIn' ? document.activeElement.value : null; $app.insertAdjacentHTML('beforeend', ghostPanel()); bindGhost(); if (typing !== null) { const i = document.getElementById('ghostIn'); if (i) { i.value = typing; i.focus(); } } }
 }
 
 function renderHome() {
@@ -637,7 +620,7 @@ function renderHome() {
           <button class="btn primary big" id="create">🕯️ Yeni oda kur</button>
           <div class="code-row"><input id="code" class="code-in" placeholder="KOD" maxlength="4" autocapitalize="characters" autocomplete="off"><button class="btn ghost" id="join">Katıl</button></div>`}
       </div>
-      <div class="home-foot"><button class="chip-btn" id="tut">🎓 Öğretici</button><button class="chip-btn" id="rolesBtn">🎭 Roller</button><button class="chip-btn" id="howto">📖 Nasıl oynanır?</button><button class="chip-btn" id="snd">${muteLabel()}</button><button class="chip-btn" id="lite">${liteLabel()}</button></div>
+      <div class="home-foot"><button class="chip-btn" id="tut">🎓 Öğretici</button><button class="chip-btn" id="rolesBtn">🎭 Roller</button><button class="chip-btn" id="howto">📖 Nasıl oynanır?</button><button class="chip-btn" id="snd">${muteLabel()}</button><button class="chip-btn" id="lite">${liteLabel()}</button><a class="chip-btn" href="gizlilik.html">🔒 Gizlilik</a></div>
     </section>`;
   const name = () => { const n = document.getElementById('name').value.trim(); store.set('kh_name', n); return n; };
   const c = document.getElementById('create');

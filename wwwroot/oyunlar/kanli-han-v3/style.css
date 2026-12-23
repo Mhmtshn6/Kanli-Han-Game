@@ -500,3 +500,5 @@ body.cine-on .nlog { display: none; }
 @media (prefers-reduced-motion: reduce) { .kcard { transition: none; } }
 .pass-in .seg { display: grid; grid-template-columns: repeat(3, 1fr); }
 .pass-in .seg button { min-width: 0; padding-inline: 4px; font-size: .9rem; }
+
+a.chip-btn { text-decoration: none; display: inline-flex; align-items: center; }

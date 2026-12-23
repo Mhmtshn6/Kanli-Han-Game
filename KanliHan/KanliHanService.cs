@@ -48,6 +48,18 @@ public class KanliHanService
         "Kim oylamada çekimser kalmak istiyor ve neden?"
     };
 
+    // takma adlar herkese görünür: açık küfür içeren ad yerine "Oyuncu" yazılır
+    static readonly string[] BadWords = { "amk", "aq", "orospu", "piç", "pic", "sik", "yarrak", "yarak", "amcık", "amcik", "göt", "ibne", "kahpe", "pezevenk", "fuck", "shit", "bitch", "cunt", "dick", "nigger", "nigga", "faggot", "whore", "porn", "nazi" };
+    static readonly string[] BadParts = { "orospu", "yarrak", "amcık", "amcik", "pezevenk", "siktir", "sikik", "fuck", "bitch", "nigger", "nigga", "faggot" };
+    static string CleanName(string? raw)
+    {
+        var name = (raw ?? "").Trim(); if (name.Length > 14) name = name[..14];
+        var low = name.ToLowerInvariant();
+        var words = low.Split(new[] { ' ', '.', '_', '-', '*' }, StringSplitOptions.RemoveEmptyEntries);
+        var joined = string.Concat(words);
+        return words.Any(w => BadWords.Contains(w)) || BadParts.Any(joined.Contains) ? "Oyuncu" : name;
+    }
+
     static readonly HashSet<string> EasySet = new() { "hekim", "kahin", "bekci" };
     // erken erişimde açık roller (köylü ve kurt adam dışında); diğerleri kodda durur, güncellemeyle açılır
     static readonly HashSet<string> OpenSet = new() { "hekim", "kahin", "bekci", "muhtar", "pehlivan", "cadi", "soytari", "sarhos", "sinsi", "kasap" };
@@ -917,7 +929,6 @@ public class KanliHanService
             }).ToList(),
             ["minPlayers"] = 4, ["maxPlayers"] = 12
         };
-        if (!AliveV(room, p) || over) view["ghost"] = room.Ghost;
         if (room.Phase != "lobby")
         {
             var rc = new Dictionary<string, int>();
@@ -972,7 +983,7 @@ public class KanliHanService
             {
                 case "create":
                 {
-                    var name = (Str(data, "name") ?? "").Trim(); if (name.Length > 14) name = name[..14];
+                    var name = CleanName(Str(data, "name"));
                     if (name == "") { Err("Bir isim yaz."); return; }
                     var token = Str(data, "token");
                     if (string.IsNullOrEmpty(token)) token = Rid();
@@ -986,7 +997,7 @@ public class KanliHanService
                 case "local": // tek telefon: isimler oturma sırasıyla gelir
                 {
                     if (data.ValueKind != JsonValueKind.Object || !data.TryGetProperty("names", out var ns) || ns.ValueKind != JsonValueKind.Array) return;
-                    var names = ns.EnumerateArray().Select(x => (x.GetString() ?? "").Trim()).Where(x => x != "").Select(x => x.Length > 14 ? x[..14] : x).ToList();
+                    var names = ns.EnumerateArray().Select(x => CleanName(x.GetString())).Where(x => x != "").ToList();
                     if (names.Count < 4 || names.Count > 12) { Err("4-12 oyuncu gerekli."); return; }
                     if (names.Distinct(StringComparer.CurrentCultureIgnoreCase).Count() != names.Count) { Err("Aynı isim iki kez yazılmış."); return; }
                     var hostToken = Rid();
@@ -1018,7 +1029,7 @@ public class KanliHanService
                 }
                 case "tutorial":
                 {
-                    var name = (Str(data, "name") ?? "").Trim(); if (name.Length > 14) name = name[..14];
+                    var name = CleanName(Str(data, "name"));
                     if (name == "") name = "Misafir";
                     var token = Str(data, "token");
                     if (string.IsNullOrEmpty(token)) token = Rid();
@@ -1045,7 +1056,7 @@ public class KanliHanService
                         PushRoom(r);
                         return;
                     }
-                    var name = (Str(data, "name") ?? "").Trim(); if (name.Length > 14) name = name[..14];
+                    var name = CleanName(Str(data, "name"));
                     if (name == "") { Err("Bir isim yaz."); return; }
                     if (r.Phase != "lobby") { Err("Oyun çoktan başladı."); return; }
                     if (r.Players.Count >= 12) { Err("Oda dolu (12 kişi)."); return; }
@@ -1138,15 +1149,6 @@ public class KanliHanService
                     p0.Look = string.IsNullOrEmpty(lk) || lk.Length > 24 || !lk.All(ch => char.IsLetterOrDigit(ch) || ch == '_') ? null : lk;
                     PushRoom(room); return;
                 }
-                case "ghost":
-                {
-                    var tx = (Str(data, "text") ?? "").Trim();
-                    if (p0.Alive || room.Phase == "lobby" || tx.Length == 0) return;
-                    if (tx.Length > 200) tx = tx[..200];
-                    room.Ghost.Add(new { name = p0.Name, text = tx });
-                    if (room.Ghost.Count > 60) room.Ghost.RemoveAt(0);
-                    PushRoom(room); return;
-                }
                 case "addBot":
                 {
                     if (!isHost || room.Phase != "lobby" || room.Players.Count >= 12) return;
@@ -1190,7 +1192,6 @@ public class KanliHanService
                     room.Phase = "lobby"; room.Winner = null; room.Announce = new(); room.TieBreak = null;
                     room.Players = room.Players.Where(q => q.Connected).ToList();
                     foreach (var q in room.Players) { q.Role = null; q.Alive = true; }
-                    room.Ghost = new();
                     PushRoom(room);
                     return;
                 }

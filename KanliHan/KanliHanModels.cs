@@ -70,7 +70,6 @@ public class Room
     public string? LastHealed;
     public Dictionary<string, string> Votes = new();
     public HashSet<string> SkipVotes = new();
-    public List<object> Ghost = new();
     public string BotKey = ""; // sadece ölülerin gördüğü sohbet
     public long? TimerEnd;
     public Timer? Timer;
