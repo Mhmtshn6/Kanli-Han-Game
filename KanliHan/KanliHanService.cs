@@ -340,7 +340,14 @@ public class KanliHanService
         room.AliveSnap = Alive(room).Select(a => a.Id).ToHashSet();
         ClearTimer(room);
         ResolveNightCore(room, true); // sonuç hesaplanır; oyunculara sabaha kadar gösterilmez
-        StartTimer(room, ActSlots * SlotSec(room), () => FinishNight(room));
+        StartTimer(room, ActSlots * SlotSec(room), () => NightReport(room));
+    }
+    // karakterler eve döndü; sahneler için gece biraz daha sürer (kimin başına bir şey geldiği süreden anlaşılmasın diye hep aynı)
+    void NightReport(Room room)
+    {
+        if (room.Phase != "night" || room.Night == null) return;
+        room.Night.Report = true;
+        StartTimer(room, AllCards(room) ? 6 : 10, () => FinishNight(room));
     }
     void FinishNight(Room room)
     {
@@ -897,8 +904,8 @@ public class KanliHanService
             ["id"] = p.Id, ["name"] = p.Name, ["role"] = myRole, ["alive"] = AliveV(room, p),
             ["sick"] = p.Sick?.Stage ?? 0,
             ["isHost"] = p.Token == room.HostToken, ["seerResults"] = p.SeerResults,
-            // herkes yeteneğini kullanıp dönmeden kimse başına geleni görmez; sahneler sabah gece raporu olarak oynar
-            ["fx"] = room.Phase == "night" && room.Night?.Acting == true ? p.Fx.Where(f => f.Ph != "act").ToList() : p.Fx
+            // karakterler yoldayken kimse başına geleni görmez; eve dönünce, hâlâ gece iken oynar
+            ["fx"] = room.Phase == "night" && room.Night?.Acting == true && !room.Night.Report ? p.Fx.Where(f => f.Ph != "act").ToList() : p.Fx
         };
         if (p.Role != null && Uses.ContainsKey(p.Role)) me["uses"] = p.Uses;
         if (p.Cel != null) me["cellat"] = new Dictionary<string, object?>

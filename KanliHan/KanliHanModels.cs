@@ -47,6 +47,7 @@ public class Night
     public Sage? Sage;
     public HashSet<string> Spent = new(), Acted = new(), Done = new();
     public bool Acting; // seçim bitti: hamleler sırayla oynatılıyor
+    public bool Report; // herkes eve döndü: başına gelen sahneler hâlâ gece iken gösterilir
 }
 
 public class RoomSettings
