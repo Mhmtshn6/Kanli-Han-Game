@@ -188,7 +188,7 @@ function settleLayout() { [150, 450, 900].forEach((ms) => setTimeout(() => { scr
 addEventListener('orientationchange', settleLayout);
 if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', settleLayout);
 // sunucudaki surum.json uygulamadakinden yeniyse mağazaya yönlendirir
-const STORE_URL = { ios: 'https://apps.apple.com/app/id6841895172' };
+const STORE_URL = { ios: 'https://apps.apple.com/app/id6841895172', android: 'https://play.google.com/store/apps/details?id=com.msyazilim.kanlihan' };
 function newer(a, b) { const x = String(a).split('.'), y = String(b).split('.'); for (let i = 0; i < 3; i++) { const d = (+x[i] || 0) - (+y[i] || 0); if (d) return d > 0; } return false; }
 function checkUpdate() {
   if (!window.KH_APPVER || !window.Capacitor) return;
