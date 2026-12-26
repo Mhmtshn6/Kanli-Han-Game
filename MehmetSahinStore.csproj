@@ -4,4 +4,10 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- alt adres sunucusu ayrı proje: ana derlemeye girmesin -->
+    <Compile Remove="KanliHanSunucu\**" />
+    <Content Remove="KanliHanSunucu\**" />
+    <None Remove="KanliHanSunucu\**" />
+  </ItemGroup>
 </Project>

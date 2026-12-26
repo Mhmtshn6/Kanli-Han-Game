@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!-- Yalnızca Kanlı Han: kanlihan.msahinweb.store için. Oyun kodu ve dosyaları ana projeden alınır. -->
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>KanliHanSunucu</AssemblyName>
+    <!-- Plesk'te diğer siteyle aynı uygulama havuzunda çakışmasın (HTTP 500.35) -->
+    <AspNetCoreHostingModel>OutOfProcess</AspNetCoreHostingModel>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\KanliHan\*.cs" LinkBase="KanliHan" />
+    <Content Include="..\wwwroot\oyunlar\kanli-han-v3\**\*" Link="wwwroot\oyunlar\kanli-han-v3\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
