@@ -187,6 +187,19 @@ function playNightActs(ns) {
 function settleLayout() { [150, 450, 900].forEach((ms) => setTimeout(() => { scrollTo(0, 0); document.body.scrollTop = 0; dispatchEvent(new Event('resize')); }, ms)); }
 addEventListener('orientationchange', settleLayout);
 if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', settleLayout);
+// sunucudaki surum.json uygulamadakinden yeniyse mağazaya yönlendirir
+const STORE_URL = { ios: 'https://apps.apple.com/app/id6841895172' };
+function newer(a, b) { const x = String(a).split('.'), y = String(b).split('.'); for (let i = 0; i < 3; i++) { const d = (+x[i] || 0) - (+y[i] || 0); if (d) return d > 0; } return false; }
+function checkUpdate() {
+  if (!window.KH_APPVER || !window.Capacitor) return;
+  const os = window.Capacitor.getPlatform(), link = STORE_URL[os]; if (!link) return;
+  fetch(window.KH_SERVER + '/surum.json?t=' + Date.now()).then((r) => r.json()).then((v) => {
+    if (!v[os] || !newer(v[os], window.KH_APPVER)) return;
+    const w = openSheet('<h3>✨ Güncelleme geldi!</h3><p class="mute">Oyunun yeni sürümü mağazada.</p><button class="btn primary big" id="goStore">Güncelle</button><button class="btn ghost" data-close>Sonra</button>', 'update');
+    const g = w.querySelector('#goStore'); if (g) g.onclick = () => window.open(link, '_blank');
+  }).catch(() => {});
+}
+setTimeout(checkUpdate, 1200);
 socket.on('state', (s) => {
   if (s.phase === 'night' && s.night && s.night.acting && !(S && S.night && S.night.acting && S.phase === 'night' && S.round === s.round) && nightActs.size) playNightActs(s);
   if (S && S.phase !== 'night' && s.phase === 'night') nightLog = [];
@@ -652,7 +665,8 @@ function renderHome() {
 }
 // ---------- oynama biçimi: animasyonlu, kartlı ya da tek telefon ----------
 const VIEWS = { '3d': ['🎬 Animasyonlu mod', 'Köyü 3B görürsün, karakterler yürür.', 'index.html'], cards: ['🃏 Kartlı mod', 'Animasyon yok, isim kartlarına dokunursun. Hafif ve hızlı.', 'kart.html'], local: ['📱 Tek telefon', 'Herkes aynı telefonda oynar, telefon elden ele geçer.', 'tek.html'] };
-function doCreate(nm) { if (!store.get('kh_tut')) return socket.emit('tutorial', { name: nm }); socket.emit('create', { name: nm, token: undefined }); }
+function doCreate(nm) { if (!store.get('kh_tut')) { store.set('kh_tut', '1'); return socket.emit('tutorial', { name: nm }); } // yarıda bırakılsa da bir daha kendiliğinden açılmaz
+  socket.emit('create', { name: nm, token: undefined }); }
 function chooseView(opts, then, auto) {
   const here = window.KH_CARDS ? 'cards' : '3d', last = store.get('kh_view') || here;
   openSheet(`<h3>Nasıl oynayacaksınız?</h3><div class="vchoice">${opts.map(k => `<button class="btn ${k === last ? 'primary' : 'ghost'}" data-view="${k}"><b>${VIEWS[k][0]}</b><small>${VIEWS[k][1]}</small></button>`).join('')}</div><button class="btn ghost" data-close>Kapat</button>`, 'view');
