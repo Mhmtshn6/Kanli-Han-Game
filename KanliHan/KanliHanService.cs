@@ -897,8 +897,8 @@ public class KanliHanService
             ["id"] = p.Id, ["name"] = p.Name, ["role"] = myRole, ["alive"] = AliveV(room, p),
             ["sick"] = p.Sick?.Stage ?? 0,
             ["isHost"] = p.Token == room.HostToken, ["seerResults"] = p.SeerResults,
-            // hamlesi olan oyuncu gece hâlâ yoldayken başına geleni görmesin; eve dönünce, sabah oynar
-            ["fx"] = room.Phase == "night" && room.Night?.Acting == true && room.Night.Acted.Contains(p.Token) ? p.Fx.Where(f => f.Ph != "act").ToList() : p.Fx
+            // herkes yeteneğini kullanıp dönmeden kimse başına geleni görmez; sahneler sabah gece raporu olarak oynar
+            ["fx"] = room.Phase == "night" && room.Night?.Acting == true ? p.Fx.Where(f => f.Ph != "act").ToList() : p.Fx
         };
         if (p.Role != null && Uses.ContainsKey(p.Role)) me["uses"] = p.Uses;
         if (p.Cel != null) me["cellat"] = new Dictionary<string, object?>
