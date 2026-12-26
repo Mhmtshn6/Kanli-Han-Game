@@ -183,6 +183,10 @@ function playNightActs(ns) {
   nightActs = new Map();
   return end;
 }
+// telefon döndürülünce iOS yeni ölçüyü geç verir ve sayfa kaymış kalabilir: yerleşince yeniden ölç
+function settleLayout() { [150, 450, 900].forEach((ms) => setTimeout(() => { scrollTo(0, 0); document.body.scrollTop = 0; dispatchEvent(new Event('resize')); }, ms)); }
+addEventListener('orientationchange', settleLayout);
+if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', settleLayout);
 socket.on('state', (s) => {
   if (s.phase === 'night' && s.night && s.night.acting && !(S && S.night && S.night.acting && S.phase === 'night' && S.round === s.round) && nightActs.size) playNightActs(s);
   if (S && S.phase !== 'night' && s.phase === 'night') nightLog = [];

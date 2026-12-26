@@ -1299,7 +1299,7 @@
     host = el; onPick = cb.onPick || onPick; onCard = cb.onCard || onCard;
     el.appendChild(canvas); el.appendChild(labelBox);
     onAutoLow = cb.onAutoLow || onAutoLow;
-    addEventListener('resize', resize); resize(); applyQuality(); dressWorld();
+    addEventListener('resize', resize); window.ResizeObserver && new ResizeObserver(resize).observe(host); resize(); applyQuality(); dressWorld();
     requestAnimationFrame(frame);
   };
   API.update = function (m) {
