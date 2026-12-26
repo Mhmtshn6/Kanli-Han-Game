@@ -341,7 +341,7 @@ async function shareCard(force) {
   x.fillStyle = '#ff9aa4'; x.font = 'bold 50px Georgia,serif'; x.fillText(w.me.name + ' · ' + T(R[1]), 540, 1170);
   x.fillStyle = '#b89a9d'; x.font = '40px Georgia,serif'; x.fillText(T('Hana gel, beni yenebilirsen:'), 540, 1245);
   x.fillStyle = '#fff'; x.font = 'bold 46px Georgia,serif'; x.fillText('msahinweb.store', 540, 1305);
-  const url = (window.KH_SERVER || location.origin) + '/oyunlar/kanli-han-v3/', text = T(tt[0]) + ' 😈';
+  const url = homeUrl(), text = T(tt[0]) + ' 😈';
   const blob = await new Promise(r => c.toBlob(r, 'image/png'));
   try {
     const f = new File([blob], 'kanli-han.png', { type: 'image/png' });
@@ -722,7 +722,9 @@ function hostRow() {
   const t = S.timerEnd || S.paused;
   return `<div class="hostrow">👑 ${t ? `<button class="chip" id="pause">${S.paused ? '▶️ Devam' : '⏸️ Durdur'}</button><button class="chip" id="extend">➕30 sn</button>` : ''}<button class="chip" id="force">⏭️ Geç</button></div>`;
 }
-function inviteLink() { return (window.KH_SERVER ? window.KH_SERVER + '/oyunlar/kanli-han-v3/' : location.origin + location.pathname) + '?oda=' + S.code; }
+// uygulamada sunucunun kökü, tarayıcıda oyunun açık olduğu klasör
+function homeUrl() { return window.KH_SERVER ? window.KH_SERVER + '/' : location.origin + location.pathname.replace(/[^/]*$/, ''); }
+function inviteLink() { return (window.KH_SERVER ? homeUrl() : location.origin + location.pathname) + '?oda=' + S.code; }
 
 // ---------- lobi ----------
 function renderLobby() {

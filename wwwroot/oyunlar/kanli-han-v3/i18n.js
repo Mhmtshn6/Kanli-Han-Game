@@ -84,9 +84,9 @@ function picker() {
 function boot() {
   picker();
   if (lang === 'tr') return;
-  const s = document.createElement('script'); s.src = 'lang/' + lang + '.js?v=35';
+  const s = document.createElement('script'); s.src = 'lang/' + lang + '.js?v=36';
   s.onload = () => { const a = (window.KH_LANGS || {})[lang]; if (!a) return;
-    const q = document.createElement('script'); q.src = 'lang/add.js?v=35';
+    const q = document.createElement('script'); q.src = 'lang/add.js?v=36';
     q.onload = q.onerror = () => { build(a.concat((window.KH_ADD || {})[lang] || [])); start(); };
     document.head.appendChild(q); };
   document.head.appendChild(s);

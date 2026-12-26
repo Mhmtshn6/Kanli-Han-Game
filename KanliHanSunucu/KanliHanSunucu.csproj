@@ -10,6 +10,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\KanliHan\*.cs" LinkBase="KanliHan" />
-    <Content Include="..\wwwroot\oyunlar\kanli-han-v3\**\*" Link="wwwroot\oyunlar\kanli-han-v3\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\wwwroot\oyunlar\kanli-han-v3\**\*" Link="wwwroot\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

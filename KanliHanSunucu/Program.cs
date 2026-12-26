@@ -19,8 +19,16 @@ app.Use(async (ctx, next) =>
     await next();
 });
 app.UseCors("app");
-// alt adresin kökü doğrudan oyuna gider (davet kodu korunur)
-app.MapGet("/", (HttpContext ctx) => Results.Redirect("/oyunlar/kanli-han-v3/" + ctx.Request.QueryString));
+// eski adres biçimiyle gelen bağlantılar kök adrese gider (davet kodu korunur)
+app.Use(async (ctx, next) =>
+{
+    if (ctx.Request.Path.StartsWithSegments("/oyunlar/kanli-han-v3", out var rest))
+    {
+        ctx.Response.Redirect((rest.HasValue ? rest.Value! : "/") + ctx.Request.QueryString);
+        return;
+    }
+    await next();
+});
 app.UseDefaultFiles();
 var types = new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider();
 types.Mappings[".glb"] = "model/gltf-binary";

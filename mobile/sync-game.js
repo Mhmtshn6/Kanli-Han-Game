@@ -1,6 +1,6 @@
 // Oyun ekranlarını uygulamanın içine kopyalar; sunucu adresini ekler.
 const fs = require('fs'), path = require('path');
-const SERVER = process.env.KH_SERVER || 'https://msahinweb.store'; // KH_SERVER: yalnızca yerel deneme için
+const SERVER = process.env.KH_SERVER || 'https://kanlihan.msahinweb.store'; // KH_SERVER: yalnızca yerel deneme için
 const src = path.join(__dirname, '..', 'wwwroot', 'oyunlar', 'kanli-han-v3');
 const dst = path.join(__dirname, 'www');
 fs.rmSync(dst, { recursive: true, force: true });
